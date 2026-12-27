@@ -1,0 +1,63 @@
+# HyperArp: a Max for Live arpeggiator that plays chords of a scale through their inversions
+
+![HyperArp layout preview](preview.png)
+
+A Max MIDI Effect. Hold one key and HyperArp builds the chord that belongs on that note of the chosen scale,
+then steps through its inversions in the order you pick (the styles of Live's Arpeggiator). Hold several keys
+and it walks through each key's chord. Each chord can be strummed, and two velocity curves shape the notes
+inside a chord and the steps of the pattern. Same look and build system as Simplest.
+
+**Status: v0.1, not yet loaded in Live.** The logic, the patch wiring and the single-file packaging are covered
+by the tests below and the displays were rendered outside Max (`tests/preview.js`), but the device itself has
+not been opened in Live or Max. See "First run" for what to check.
+
+| Module | What's in it |
+|---|---|
+| **Pattern** (big display) | The arpeggio as a piano roll: one column per step, one bar per note. Strummed notes start later in their column, louder notes are brighter, the step being played is green. With no keys held it shows what the key note alone would play. |
+| **Style / Key / Scale** (under the display) | **Style**: Up, Down, UpDown, DownUp, Up & Down, Down & Up, Converge, Diverge, Con & Diverge, Pinky Up, Pinky UpDown, Thumb Up, Thumb UpDown, Play Order, Chord Trigger, Random, Random Other, Random Once. **Key** and **Scale** (15 scales): keys outside the scale snap down to the nearest scale note. |
+| **Arp knobs** | **Rate** (note values, or milliseconds with Sync off), **Gate** (1-200%), **Swing**. |
+| **Inversion knobs** | **Invs**: how many inversions the pattern climbs through (0 = one position only). **Start**: the inversion it starts from (negative = downwards). **Repeat**: times each chord is played. |
+| **Chord** | The chord builder: 21 cells = scale steps above the key you play (1 = that note, 3 = a third, 8 = the octave). Click cells to add or remove notes; the bottom line spells the chord on the key note. **Voices** and **Interval** stack notes quickly (3 voices a 3rd apart = triads, 4 = sevenths, 4ths = quartal chords) and replace a hand-edited chord; double-click empty space does the same. **Octave** shifts everything. |
+| **Strum** | Display: when each note is hit within a step (drag left/right = Amount, up/down = Curve). Knobs: **Amount** (share of the step), **Curve** (even, speeding up or slowing down), **Dir** (Up, Down, Alt, Random), **Human** (random delay in ms). |
+| **Voice** velocity | Velocity across the notes of a chord, lowest on the left. Drag the left half up/down for **Low**, the right half for **High**, Alt + drag for **Curve**. **Random** varies each note. |
+| **Step velocity** | Velocity across the steps. **Start**, **End**, **Curve**, and **Cycle**: how many steps the curve spans before it repeats (Pattern = the whole pattern; 2 = an accent on every other step). |
+| **Out** | **Hold**, **Retrig** (a new key restarts the pattern), **Sync / Free**, **Vel** (how much the played velocity counts), **Chance** (steps left out at random). |
+
+Every knob, menu and button is a Live parameter (automation, mapping, saved with the set). The hand-edited chord
+is saved with the set too. Hover over anything for a description in Live's Info View.
+
+## Install
+- **Single file:** `release/HyperArp.amxd` has the patch and all scripts inside it. Put it anywhere in your User
+  Library and drag it onto a MIDI track, before an instrument.
+- **Loose files (for editing):** `dist/`: `HyperArp.amxd` plus its `.js` files, which must stay in one folder.
+
+## First run: what to check
+1. The device loads with no errors in the Max Console (it prints `HyperArp brain 0.1 loaded`).
+2. Hold a key with Live stopped: chords play at the Rate. Start Live: they lock to the grid.
+3. Things I could not verify without Max, in order of likelihood to need a tweak:
+   - the transport-locked clock (`metro` with `interval` / `quantize` set by message) and the hand-over between
+     it and the free clock when Live starts or stops;
+   - `midiformat` passing controllers, pitch bend and aftertouch through unchanged;
+   - Swing: every second step counted from the last pattern restart is delayed, not every off-beat of Live's grid.
+
+## How it's built (all of it is editable)
+- `src/hyperarp_brain.js`: scales, chords, inversions, styles, strum and velocity maths. It writes the pattern into a
+  table: for every step, `pitch velocity delay-ms length-ms` per note.
+- The patch plays that table in Max's timing thread: clock -> step counter -> `coll` -> `pipe` (strum and swing
+  delays) -> `makenote` -> `midiout`. The script is never in the timing path; only a change of keys or knobs passes
+  through it (so the very first chord after a key press can be a few milliseconds late when Live is busy).
+- `src/hyperarp_view.js`, `_chord.js`, `_strum.js`, `_vel.js`, `_label.js`: the displays. Colours are at the top of each file.
+- `build_hyperarp.py` regenerates `dist/` and `release/`: `python3 build_hyperarp.py`. Layout, parameter ranges and Info
+  View texts are in it. The menus' entries (`STYLES`, `SCALE_NAMES`, `RATE_NAMES`, ...) must match the tables at the top of the brain.
+
+## Tests (no Max needed)
+`node tests/brain_test.js dist` (chords, inversions, every style, strum, velocity curves, hold, clock messages, saving),
+`node tests/layout_check.js dist` (patch cords, parameter names and defaults, overlaps, gaps),
+`node tests/freeze_test.js` (the single file holds exactly the tested scripts),
+`node tests/es5_check.js dist` (the scripts parse as the old JavaScript Max runs; needs `npm install --no-save acorn`),
+`node tests/preview.js dist preview.png` (draws the device with the real display scripts; needs `npm install --no-save canvas`).
+
+## Known limits / ideas for next steps
+- Random styles, Chance, Random velocity and Human are rolled once per round of the pattern, not per step.
+- No Groove menu, Offset, Repeats-count or velocity Decay/Target as in Live's Arpeggiator.
+- The scale is set on the device; it does not follow the Live set's scale (Live 12).
