@@ -189,6 +189,8 @@ INFO = {
                      "scale, notes of the scale otherwise (2 = a third up, 7 = an octave in a 7-note scale). 0 = no shift.",
     "Octave": "After that, the whole sequence is played again this many octaves up, one octave at a time "
               "(negative = down). 0 = no extra octaves.",
+    "Steps First": "Off: the inversions run first and Steps repeats the finished arpeggio, shifted. On: the stepping runs "
+                   "first and the inversions run over all the stepped chords.",
     "Strum Amount": "How much of the step the strum takes: 0% = all notes together, 100% = the last note lands on the next step.",
     "Strum Curve": "The strum's timing. 0 = even. Positive = slow start, then faster. Negative = fast start, then slower.",
     "Strum Direction": "Up = lowest note first, Down = highest first, Alt = up on one step and down on the next, Random.",
@@ -211,7 +213,11 @@ JSUI_INFO = {
     "label": ("", ""),
     "view": ("Pattern", "The arpeggio as a piano roll: one column per step, one bar per note. Strummed notes start later in "
                         "their column, louder notes are brighter, the step being played is green. With no keys held it "
-                        "shows what the key note alone would play."),
+                        "shows what the key note alone would play. Printer button (bottom right): makes a MIDI clip "
+                        "of what is shown, in the first empty clip slot of this track."),
+    "swap": ("Steps First", "Swaps the order of the two modules either side of it. Off: inversions first, then Steps / Interval "
+                            "/ Octave repeat the finished arpeggio (C, C/E, then Dm, Dm/F ...). On: the stepping first, then "
+                            "the inversions over all of it (C, Dm, Em, then C/E, Dm/F, Em/G). Automate it as Steps First."),
     "chord": ("Chord Builder", "The cells are scale steps above the key you play. Click a cell to add or remove that note. "
                                "INT / SEMI (top right) switches the labels: INT = intervals (1 = the root, 3 = a third), "
                                "SEMI = semitones above the root, starting at 0 (chosen by itself in the Chromatic scale). "
@@ -362,8 +368,11 @@ def build_device():
     c(ti, 0, pstep, 0); c(pstep, 0, brain, 0)
 
     # ---- displays
-    view = jsui("hyperarp_view.js", VIEW, "view", outs=0)
+    view = jsui("hyperarp_view.js", VIEW, "view")
     c(brain, 6, view, 0); c(pstep, 0, view, 0)
+    # the view's print button. [deferlow]: the Live API may only make a clip from the low-priority thread.
+    dl = p.obj("deferlow", 700, 300)
+    c(view, 0, dl, 0); c(dl, 0, brain, 0)
     chordv = jsui("hyperarp_chord.js", [378, 0, 152, ROW_Y], "chord")
     c(brain, 8, chordv, 0); c(chordv, 0, brain, 0)
     strumv = jsui("hyperarp_strum.js", [530, 0, 86, 84], "strum")
@@ -391,11 +400,18 @@ def build_device():
             ("swing", knob(col(2), "Swing", "Swing", "Swing", mn=0, mx=100, unit=5, initial=0.0)),
             ("invs", knob(col(3), "Invs", "Inversions", "Invs", ptype=1, mn=0, mx=8, unit=0, initial=2)),
             ("start", knob(col(4), "Start", "Start Inversion", "Start", ptype=1, mn=-4, mx=4, unit=0, initial=0)),
-            ("repeat", knob(col(5), "Repeat", "Repeats", "Repeat", ptype=1, mn=1, mx=8, unit=0, initial=1))]
+            ("repeat", knob(col(5, 36), "Repeat", "Repeats", "Repeat", w=36, ptype=1, mn=1, mx=8, unit=0, initial=1))]
+    # Swap button, on the line between the inversion module and the sequence module (Repeat and Steps have
+    # narrower boxes, same centres, so it overlaps nothing). A hidden live.text is the parameter; the icon is its face.
+    sfirst = p.live("live.text", [2600, 300, 44, 15], None, "Steps First", "Steps 1st", 1, 2, ["", ""], ptype=2,
+                    enum=["off", "on"], unit=10, initial=0, info=INFO["Steps First"], extra={"mode": 1, "text": "Steps 1st", "texton": "Steps 1st"})
+    swap = jsui("hyperarp_icon.js", [372, KNOB_Y + 18, 12, 12], "swap", ["swap"])
+    c(swap, 0, sfirst, 0); c(sfirst, 0, swap, 0)
+    ctl += [("stepsfirst", sfirst)]
 
     # ---- sequence knobs (under the chord builder): they repeat the finished arpeggio, shifted
     cx = spread([44, 44, 44])
-    ctl += [("seqsteps", knob(cx[0], "Steps", "Steps", "Steps", ptype=1, mn=1, mx=8, unit=0, initial=1)),
+    ctl += [("seqsteps", knob(cx[0] + 4, "Steps", "Steps", "Steps", w=36, ptype=1, mn=1, mx=8, unit=0, initial=1)),
             ("interval", knob(cx[1], "Interval", "Step Interval", "Interval", ptype=1, mn=0, mx=12, unit=9, units="+%d", initial=2)),
             ("octave", knob(cx[2], "Octave", "Octave", "Octave", ptype=1, mn=-3, mx=3, unit=0, initial=0))]
 

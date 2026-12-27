@@ -36,6 +36,39 @@ const pitches = r => r.brain.state().steps.map(s => s.map(n => n.p).sort((a, b) 
   ok(eq(pitches(r), [[60, 62, 64], [62, 64, 72], [67, 69, 71], [69, 71, 79]]), 'Chromatic: Interval counts semitones (+7)');
   b.p('octave', 3); b.p('seqsteps', 8); b.p('interval', 12); ok(r.brain.state().steps.every(s => s.every(n => n.p <= 127)) && r.brain.state().steps.some(s => s.length === 0), 'notes pushed past 127 are dropped, not wrapped (those steps are silent)'); }
 
+{ const r = rig(DIST); const b = r.brain; b.p('strum', 0); b.p('invs', 1); b.p('seqsteps', 3); b.p('interval', 1);     // swap button: stepping before the inversions
+  b.note(60, 100);
+  ok(eq(pitches(r), [[60, 64, 67], [64, 67, 72], [62, 65, 69], [65, 69, 74], [64, 67, 71], [67, 71, 76]]), 'swap off: inversions first, then the steps (C, C/E, Dm, Dm/F, Em, Em/G)');
+  b.p('stepsfirst', 1);
+  ok(eq(pitches(r), [[60, 64, 67], [62, 65, 69], [64, 67, 71], [64, 67, 72], [65, 69, 74], [67, 71, 76]]), 'swap on: the steps first, then the inversions over all of them (C, Dm, Em, C/E, Dm/F, Em/G)');
+  b.p('style', b.ST.DOWN); ok(eq(pitches(r).map(c => c[0]), [67, 65, 64, 64, 62, 60]), 'swap on: the style now orders the whole stepped set (Down runs all six backwards)');
+  b.p('style', 0); b.p('octave', 1); b.p('invs', 0); ok(eq(pitches(r).map(c => c[0]), [60, 62, 64, 72, 74, 76]), 'swap on: Octave still iterates the stepped set an octave up');
+  b.p('octave', 0); b.p('repeat', 2); ok(eq(pitches(r).map(c => c[0]), [60, 60, 62, 62, 64, 64]), 'swap on: Repeat applies to each stepped chord');
+  b.p('repeat', 1); b.p('invs', 1); b.note(64, 100); b.p('seqsteps', 2);
+  ok(eq(pitches(r).map(c => c[0]), [60, 64, 62, 65, 64, 67, 65, 69]), 'swap on, two keys: (C Em) (Dm F) in root position, then all four in first inversion');
+  b.p('style', b.ST.CHORDTRIGGER); ok(pitches(r).length === 4, 'swap on, Chord Trigger: one combined chord per step and inversion');
+  b.p('style', 0); b.p('seqsteps', 1); b.p('stepsfirst', 0); const off = JSON.stringify(pitches(r)); b.p('stepsfirst', 1); ok(JSON.stringify(pitches(r)) === off, 'with Steps 1 and Octave 0 the button changes nothing'); }
+
+{ const r = rig(DIST); const b = r.brain; b.p('invs', 1); b.p('strum', 50); b.p('swing', 50); b.p('gate', 100);     // print
+  b.note(60, 100); b.print();
+  const L = r.live, call = n => L.calls.filter(c => c[0] === n);
+  ok(eq(call('create_clip')[0], ['create_clip', 'live_set tracks 2 clip_slots 1', 1]), 'Print: a clip in the first EMPTY slot of the device\'s track (slot 2), two 1/8 steps = 1 beat long');
+  ok(L.clipNotes.length === 6 && call('add_new_notes')[0][1] === 'live_set tracks 2 clip_slots 1 clip' && call('set_notes').length === 0, 'six notes written with add_new_notes; the old way is not used when that worked');
+  const n0 = L.clipNotes[0], n2 = L.clipNotes[2], n3 = L.clipNotes[3];
+  ok(n0.pitch === 60 && n0.start_time === 0 && n0.duration === 0.5 && n0.velocity === 100, 'first note: C3 at 0, an eighth long (Gate 100%), velocity 100');
+  ok(Math.abs(n2.start_time - 0.25) < 1e-9, 'strum is in the clip: the third note of the chord starts half a step late (0.25 beats)');
+  ok(Math.abs(n3.start_time - 0.625) < 1e-9, 'swing is in the clip: the second step starts a quarter step late (0.5 + 0.125 beats)');
+  ok(r.last(6)[1] === 'say' && /Printed 6 notes to clip slot 2/.test(r.last(6).slice(2).join(' ')) && call('set')[0][3] === 'HyperArp C', 'the view says what happened; the clip is named');
+  b.print(); ok(eq(call('create_clip')[1].slice(0, 2), ['create_clip', 'live_set tracks 2 clip_slots 2']), 'printing again uses the next empty slot');
+  b.print(); ok(call('create_clip').length === 2 && /No empty clip slot/.test(r.last(6).slice(2).join(' ')), 'no empty slot: nothing is made, and the view says so');
+  const r2 = rig(DIST, { live: { path: 'live_set tracks 0 devices 1 chains 0 devices 2', slots: [0], legacy: true } }); r2.brain.note(60, 100); r2.brain.print();
+  ok(r2.live.clipNotes.length === 9 && r2.live.calls.some(c => c[0] === 'note' && c[2] === 60 && c[3] === '0.0000') && r2.live.calls.some(c => c[0] === 'done'), 'inside a rack, on a Live without add_new_notes: falls back to the old note-by-note calls');
+  const r3 = rig(DIST, { live: { path: 'live_set return_tracks 0 devices 0', slots: [0] } }); r3.brain.init(); r3.brain.print();
+  ok(!r3.live.calls.some(c => c[0] === 'create_clip') && /MIDI track/.test(r3.last(6).slice(2).join(' ')), 'not on a normal track: says so, makes nothing');
+  const r4 = rig(DIST); r4.brain.init(); r4.brain.print(); ok(r4.live.clipNotes.length === 9, 'no keys held: prints the preview pattern shown in the view');
+  const r5 = rig(DIST); r5.brain.p('sync', 0); r5.brain.p('ratefree', 250); r5.brain.note(60, 100); r5.brain.print();
+  ok(Math.abs(r5.live.calls.find(c => c[0] === 'create_clip')[2] - 1.5) < 1e-9, 'Sync off: 250 ms steps at 120 BPM = half a beat each (3 steps = 1.5 beats)'); }
+
 { const r = rig(DIST); const b = r.brain;       // grid labels
   const lastOf = n => r.out.filter(m => m[0] === 8 && m[1] === n).pop();
   b.init(); ok(lastOf('mask')[2] === 0 && eq(lastOf('semis').slice(2, 10), [0, 2, 4, 5, 7, 9, 11, 12]), 'Major: INT labels by default; the semitone labels would be 0 2 4 5 7 9 11 12');

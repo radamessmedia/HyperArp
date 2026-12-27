@@ -2,16 +2,20 @@
 // start later in their column, louder notes are brighter. The step being played lights up.
 // With no keys held it shows (dimmed) what the key note alone would play.
 //
+//   printer button (bottom right)   make a MIDI clip of what is shown, in the first empty clip slot of this track
+//
 // in:  pat <active> <steps> (step pitch velocity delay length) x n     delay / length as fractions of a step
 //      step <n>            the step being played
 //      info <key> <scale number> <steps>
+//      say <text>          a short note shown for a few seconds (the result of Print)
+// out: print
 
 mgraphics.init();
 mgraphics.relative_coords = 0;
 mgraphics.autofill = 0;
 
 inlets = 1;
-outlets = 0;
+outlets = 1;
 
 // Keep in step with SCALE_NAMES in build_hyperarp.py
 var SCALE_NAMES = ["Major", "Minor", "Dorian", "Phrygian", "Lydian", "Mixolydian", "Locrian", "Harmonic Minor",
@@ -21,7 +25,8 @@ function noteName(n) { return NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 2); }  
 
 var notes = [];          // [step, pitch, velocity, delay, length]
 var nsteps = 0, active = 0, cur = -1;
-var infoText = "";
+var infoText = "", note = "", hoverBtn = 0, flash = 0;
+var noteOff = new Task(function () { note = ""; flash = 0; mgraphics.redraw(); }, this);
 var idle = new Task(function () { cur = -1; mgraphics.redraw(); }, this);   // no step for a while: playhead off
 
 // ---- colours (lilac blue branding, as Simplest). Edit freely.
@@ -58,13 +63,22 @@ function info(key, sc, n) {
 	mgraphics.redraw();
 }
 
+function say() {
+	note = arrayfromargs(arguments).join(" ");
+	noteOff.cancel();
+	noteOff.schedule(3500);
+	mgraphics.redraw();
+}
+function btnRect(w, h) { return [w - 22, h - 17, 19, 14]; }       // the print button
+function inRect(x, y, r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
+
 function paint() {
 	var w = mgraphics.size[0], h = mgraphics.size[1], i;
 	rgba(C_BG);
 	mgraphics.rectangle(0, 0, w, h);
 	mgraphics.fill();
 	var top = 16, bot = 6, ph = h - top - bot;
-	if (nsteps < 1 || !notes.length) { label(w); return; }
+	if (nsteps < 1 || !notes.length) { label(w); button(w, h); return; }
 	var lo = 127, hi = 0;
 	for (i = 0; i < notes.length; i++) { lo = Math.min(lo, notes[i][1]); hi = Math.max(hi, notes[i][1]); }
 	var span = Math.max(12, hi - lo + 1);                 // at least an octave tall, so one note is not a wall
@@ -103,7 +117,54 @@ function paint() {
 		mgraphics.fill();
 	}
 	label(w);
+	button(w, h);
 }
+
+// the print button (bottom right): a small printer; and the note that says what Print did
+function button(w, h) {
+	var r = btnRect(w, h), x = r[0], y = r[1];
+	if (hoverBtn || flash) mgraphics.set_source_rgba(0.62, 0.65, 0.96, 1); else rgba(C_BTN);
+	mgraphics.rectangle(x, y, r[2], r[3]);
+	mgraphics.fill();
+	if (hoverBtn || flash) mgraphics.set_source_rgba(0.08, 0.08, 0.10, 1); else rgba(C_BTN_TXT);
+	mgraphics.rectangle(x + 6, y + 2, 7, 3);          // the sheet going in
+	mgraphics.fill();
+	mgraphics.rectangle(x + 3, y + 5, 13, 5);         // the printer's body
+	mgraphics.fill();
+	mgraphics.rectangle(x + 6, y + 9, 7, 3.5);        // the sheet coming out
+	mgraphics.fill();
+	if (hoverBtn || flash) mgraphics.set_source_rgba(0.62, 0.65, 0.96, 1); else rgba(C_BTN);
+	mgraphics.rectangle(x + 7, y + 10, 5, 1);         // a line of print on it
+	mgraphics.fill();
+	if (note) {
+		mgraphics.select_font_face("Arial");
+		mgraphics.set_font_size(8.5);
+		var tw = mgraphics.text_measure(note)[0];
+		rgba(C_BTN);
+		mgraphics.rectangle(x - tw - 12, y, tw + 10, r[3]);
+		mgraphics.fill();
+		rgba(C_BTN_TXT);
+		mgraphics.move_to(x - tw - 7, y + 10);
+		mgraphics.show_text(note);
+	}
+}
+
+function onclick(x, y) {
+	if (!inRect(x, y, btnRect(mgraphics.size[0], mgraphics.size[1]))) return;
+	flash = 1;
+	noteOff.cancel();
+	noteOff.schedule(400);
+	outlet(0, "print");
+	mgraphics.redraw();
+}
+onclick.local = 1;
+function onidle(x, y) {
+	var hb = inRect(x, y, btnRect(mgraphics.size[0], mgraphics.size[1])) ? 1 : 0;
+	if (hb !== hoverBtn) { hoverBtn = hb; mgraphics.redraw(); }
+}
+onidle.local = 1;
+function onidleout() { if (hoverBtn) { hoverBtn = 0; mgraphics.redraw(); } }
+onidleout.local = 1;
 
 // the device's name tag (top left, same look as Simplest's DIST / FM switch) and the key, scale and length (top right)
 function label(w) {

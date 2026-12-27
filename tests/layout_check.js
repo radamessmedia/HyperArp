@@ -44,6 +44,11 @@ const used = [...brainSrc.matchAll(/"(Rate\w+)"/g)].map(m => m[1]);
 ok(used.length > 0 && used.every(n => vars.has(n)), 'everything the brain shows or hides by name exists in the patch (' + [...new Set(used)].join(', ') + ')');
 const js = boxes.filter(b => b.maxclass === 'jsui').map(b => b.filename).concat(['hyperarp_brain.js']);
 ok(js.every(f => fs.existsSync(DIST + '/' + f)), 'every script the patch names is in ' + DIST);
+{ const view = boxes.find(b => b.filename === 'hyperarp_view.js'), dl = boxes.find(b => b.text === 'deferlow'), to = (a, b) => L.some(l => l.source[0] === a.id && l.destination[0] === b.id);
+  ok(view && dl && to(view, dl) && to(dl, brain), 'Print: view -> deferlow -> brain');
+  const sw = boxes.find(b => b.filename === 'hyperarp_icon.js'), sp = boxes.find(b => val(b).parameter_longname === 'Steps First'), rp = boxes.find(b => val(b).parameter_longname === 'Repeats').presentation_rect, st = boxes.find(b => val(b).parameter_longname === 'Steps').presentation_rect, r = sw.presentation_rect;
+  ok(to(sw, sp) && to(sp, sw) && !sp.presentation && val(sp).parameter_initial[0] === 0, 'swap button: icon <-> hidden Steps First parameter, off by default');
+  ok(r[0] >= rp[0] + rp[2] && r[0] + r[2] <= st[0] && Math.abs(r[0] + r[2] / 2 - 378) < 0.01 && r[1] > rp[1] && r[1] + r[3] < rp[1] + rp[3], 'swap button sits between the Repeat and Steps knobs, centred on the line between the two modules, level with the knobs'); }
 
 const vis = boxes.filter(b => b.presentation && b.presentation_rect && !b.hidden && !b.background && b.maxclass !== 'panel' && !b.ignoreclick);
 const hit = []; for (let i = 0; i < vis.length; i++) for (let j = i + 1; j < vis.length; j++) { const a = vis[i].presentation_rect, c = vis[j].presentation_rect;

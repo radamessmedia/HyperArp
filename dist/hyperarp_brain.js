@@ -5,7 +5,7 @@
 // For every step the table ([coll]) holds:  pitch velocity delay-ms length-ms  (x number of notes).
 // Everything here can be edited: the scales, the styles and the curves are plain tables and functions.
 
-var VERSION = "0.3";
+var VERSION = "0.4";
 post("HyperArp brain", VERSION, "loaded\n");
 
 inlets = 1;
@@ -52,7 +52,7 @@ var S = {
 	style: 0, key: 0, scale: 0,
 	rate: 6, ratefree: 125, sync: 1, gate: 50, swing: 0,
 	invs: 2, start: 0, repeat: 1,
-	seqsteps: 1, interval: 2, octave: 0,
+	seqsteps: 1, interval: 2, octave: 0, stepsfirst: 0,
 	strum: 20, strumcurve: 0, strumdir: 0, human: 0,
 	vlow: 100, vhigh: 100, vcurve: 0, vrandom: 0,
 	sstart: 100, send: 100, scurve: 0, scycle: 0,
@@ -81,6 +81,7 @@ resetMask();
 //   Steps    = how many times the arpeggio is played (1 = once, as it is)
 //   Interval = how far each of those is shifted from the one before, in scale steps (= semitones in the Chromatic scale)
 //   Octave   = then the whole thing is played again that many octaves up (or down)
+// The swap button between the two modules (stepsfirst) puts this stepping BEFORE the inversions: see compile.
 function resetMask() {           // a plain triad: scale steps 1, 3, 5
 	mask = [];
 	for (var d = 0; d < NDEG; d++) mask.push(d === 0 || d === 2 || d === 4 ? 1 : 0);
@@ -207,33 +208,43 @@ function compile(roots) {
 		rs.push(roots[i]);
 	}
 	if (S.style !== ST.PLAYORDER) rs.sort(function (a, b) { return a[0] - b[0]; });
-	// every held chord in every inversion: first all of them in the starting inversion, then the next one up
+	// The stepping (Steps, Interval, Octave) as a list of shifts: [scale steps, octaves]
+	var shifts = [], od = S.octave < 0 ? -1 : 1, o, sq;
+	for (o = 0; o <= Math.abs(S.octave); o++)
+		for (sq = 0; sq < S.seqsteps; sq++) shifts.push([sq * S.interval, o * od]);
+	// Normally the stepping comes last (below): the finished arpeggio is repeated, shifted. With the swap button
+	// on it comes first: every shift acts like one more held key, and the inversions then run over all of them.
+	var pre = S.stepsfirst ? shifts : [[0, 0]];
+	// every chord in every inversion: first all of them in the starting inversion, then the next one up
 	var items = [];
 	for (k = 0; k <= S.invs; k++) {
-		var pass = [];
-		for (r = 0; r < rs.length; r++) pass.push({ notes: chord(rs[r][0], S.start + k), vel: rs[r][1] });
-		if (S.style === ST.CHORDTRIGGER) {       // all held chords together
-			var all = [], vsum = 0;
-			for (r = 0; r < pass.length; r++) {
-				vsum += pass[r].vel;
-				for (i = 0; i < pass[r].notes.length; i++) if (all.indexOf(pass[r].notes[i]) < 0) all.push(pass[r].notes[i]);
+		for (sq = 0; sq < pre.length; sq++) {
+			var pass = [];
+			for (r = 0; r < rs.length; r++) {
+				var rootP = pre[sq][0] || pre[sq][1] ? degToPitch(pitchToDeg(rs[r][0]) + pre[sq][0]) + 12 * pre[sq][1] : rs[r][0];
+				pass.push({ notes: chord(rootP, S.start + k), vel: rs[r][1] });
 			}
-			all.sort(numSort);
-			if (pass.length) items.push({ notes: all.slice(0, MAXNOTES), vel: vsum / pass.length });
-		} else items = items.concat(pass);
+			if (S.style === ST.CHORDTRIGGER) {       // all held chords together
+				var all = [], vsum = 0;
+				for (r = 0; r < pass.length; r++) {
+					vsum += pass[r].vel;
+					for (i = 0; i < pass[r].notes.length; i++) if (all.indexOf(pass[r].notes[i]) < 0) all.push(pass[r].notes[i]);
+				}
+				all.sort(numSort);
+				if (pass.length) items.push({ notes: all.slice(0, MAXNOTES), vel: vsum / pass.length });
+			} else items = items.concat(pass);
+		}
 	}
 	var seq = ordered(items, S.style), out = [];
 	for (i = 0; i < seq.length && out.length < MAXSTEPS; i++)
 		for (k = 0; k < S.repeat && out.length < MAXSTEPS; k++) out.push(seq[i]);
-	// sequence: the arpeggio so far is played Steps times, each time Interval further up; then all of that again
-	// for every octave of the Octave knob (negative = downwards)
-	if (S.seqsteps > 1 || S.octave !== 0) {
-		var arp = out, od = S.octave < 0 ? -1 : 1, o, sq;
+	// stepping last (swap button off): the arpeggio so far is played once per shift
+	if (!S.stepsfirst && shifts.length > 1) {
+		var arp = out;
 		out = [];
-		for (o = 0; o <= Math.abs(S.octave); o++)
-			for (sq = 0; sq < S.seqsteps; sq++)
-				for (i = 0; i < arp.length && out.length < MAXSTEPS; i++)
-					out.push({ notes: shifted(arp[i].notes, sq * S.interval, o * od), vel: arp[i].vel });
+		for (sq = 0; sq < shifts.length; sq++)
+			for (i = 0; i < arp.length && out.length < MAXSTEPS; i++)
+				out.push({ notes: shifted(arp[i].notes, shifts[sq][0], shifts[sq][1]), vel: arp[i].vel });
 	}
 	var M = out.length, cyc = CYCLES[S.scycle] || M, res = [];
 	for (i = 0; i < M; i++) {
@@ -385,6 +396,57 @@ function init() {
 	outlet(7, "script", "show", S.sync ? "RateSync" : "RateFree");
 	refresh(false);
 }
+// ---------------------------------------------------------------- print: the pattern in the view becomes a MIDI clip
+// Makes a clip in the first empty Session slot of this device's track and writes the pattern into it, exactly as
+// shown in the view (strum, swing, velocities and note lengths included; with no keys held, the preview pattern).
+function say(t) { outlet(6, "say", t); }
+function print() {
+	if (!steps.length) { say("Nothing to print"); return; }
+	try {
+		var dev = new LiveAPI("this_device"), m = String(dev.unquotedpath).match(/^live_set tracks \d+/);
+		if (!m) { say("Print needs the device on a MIDI track"); return; }
+		var track = new LiveAPI(m[0]), n = track.getcount("clip_slots"), slotPath = null, slot = null, i;
+		for (i = 0; i < n; i++) {
+			slot = new LiveAPI(m[0] + " clip_slots " + i);
+			if (Number(slot.get("has_clip")) === 0) { slotPath = m[0] + " clip_slots " + i; break; }
+		}
+		if (!slotPath) { say("No empty clip slot on this track"); return; }
+		var sm = stepMs(), sb = S.sync ? RATES[S.rate][1] : sm * tempo / 60000;      // one step in beats
+		var len = Math.max(0.0625, steps.length * sb), notes = [];
+		for (var st = 0; st < steps.length; st++) {
+			var sw = st % 2 === 1 ? sm * S.swing / 100 * 0.5 : 0;                    // as the patch delays every second step
+			for (var k = 0; k < steps[st].length; k++) {
+				var nt = steps[st][k], t0 = (st * sm + nt.d + sw) / sm * sb;
+				if (t0 >= len) continue;
+				notes.push({ pitch: nt.p, start_time: t0, duration: Math.max(0.01, nt.len / sm * sb), velocity: nt.v });
+			}
+		}
+		slot.call("create_clip", len);
+		var clip = new LiveAPI(slotPath + " clip");
+		clip.call("add_new_notes", { notes: notes });        // Live 11 and later
+		if (countNotes(clip, len) === 0) {                   // nothing arrived: the older way (Live 10)
+			clip.call("set_notes");
+			clip.call("notes", notes.length);
+			for (var q = 0; q < notes.length; q++)
+				clip.call("note", notes[q].pitch, notes[q].start_time.toFixed(4), notes[q].duration.toFixed(4), notes[q].velocity, 0);
+			clip.call("done");
+		}
+		clip.set("name", "HyperArp " + KEYS[S.key]);
+		say("Printed " + notes.length + " notes to clip slot " + (i + 1));
+	} catch (e) {
+		say("Print failed (see the Max Console)");
+		post("HyperArp print:", e, "\n");
+	}
+}
+// how many notes the clip holds, or -1 if that cannot be told
+function countNotes(clip, len) {
+	try {
+		var r = clip.call("get_notes_extended", 0, 128, 0, len + 4);
+		var d = JSON.parse(String(r instanceof Array ? r.join("") : r));
+		return d && d.notes ? d.notes.length : -1;
+	} catch (e) { return -1; }
+}
+
 // stop everything (all keys up), e.g. for a panic button
 function panic() { phys = {}; physCount = 0; latched = []; refresh(false); }
 
