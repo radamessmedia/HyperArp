@@ -7,7 +7,7 @@ then steps through its inversions in the order you pick (the styles of Live's Ar
 and it walks through each key's chord. Steps, Interval and Octave then repeat that arpeggio, shifted, into a longer chord sequence. Each chord can be strummed, and two velocity curves shape the notes
 inside a chord and the steps of the pattern. Same look and build system as Simplest.
 
-**Status: v0.5.** v0.1 to v0.4 have been loaded in Live. v0.5 (Print to the Arrangement) is tested the same way as before but not yet loaded in Live. The logic, the patch wiring and the single-file packaging are covered
+**Status: v0.6.** v0.1 to v0.5 have been loaded in Live. v0.6 (the pattern starts on the note) is tested the same way as before but not yet loaded in Live. The logic, the patch wiring and the single-file packaging are covered
 by the tests below and the displays are rendered outside Max (`tests/preview.js`). See "First run" for what to check.
 
 | Module | What's in it |
@@ -22,7 +22,7 @@ by the tests below and the displays are rendered outside Max (`tests/preview.js`
 | **Strum** | Display: when each note is hit within a step (drag left/right = Amount, up/down = Curve). Knobs: **Amount** (share of the step), **Curve** (even, speeding up or slowing down), **Dir** (Up, Down, Alt, Random), **Human** (random delay in ms). |
 | **Voice** velocity | Velocity across the notes of a chord, lowest on the left. Drag the left half up/down for **Low**, the right half for **High**, Alt + drag for **Curve**. **Random** varies each note. |
 | **Step velocity** | Velocity across the steps. **Start**, **End**, **Curve**, and **Cycle**: how many steps the curve spans before it repeats (Pattern = the whole pattern; 2 = an accent on every other step). |
-| **Out** | **Hold**, **Retrig** (a new key restarts the pattern), **Sync / Free**, **Vel** (how much the played velocity counts), **Chance** (steps left out at random). |
+| **Out** | **Hold**, **Retrig** (a new key restarts the pattern), **Sync / Free** (Rate in note values of Live's tempo, or in ms), **Vel** (how much the played velocity counts), **Chance** (steps left out at random). |
 
 Every knob, menu and button is a Live parameter (automation, mapping, saved with the set). The chord builder's grid
 and its INT / SEMI switch are saved with the set too. Hover over anything for a description in Live's Info View.
@@ -33,11 +33,10 @@ and its INT / SEMI switch are saved with the set too. Hover over anything for a 
 - **Loose files (for editing):** `dist/`: `HyperArp.amxd` plus its `.js` files, which must stay in one folder.
 
 ## First run: what to check
-1. The device loads with no errors in the Max Console (it prints `HyperArp brain 0.5 loaded`).
-2. Hold a key with Live stopped: chords play at the Rate. Start Live: they lock to the grid.
+1. The device loads with no errors in the Max Console (it prints `HyperArp brain 0.6 loaded`).
+2. Hold a key, or play a clip into it: the first chord sounds on the note itself, with Live running or stopped.
 3. Things I could not verify without Max, in order of likelihood to need a tweak:
-   - the transport-locked clock (`metro` with `interval` / `quantize` set by message) and the hand-over between
-     it and the free clock when Live starts or stops;
+   - the clock (`metro` with its `interval` set by message): it is a plain millisecond metro started on the first note, so the pattern follows the note you play, not Live's grid. Its step length follows Live's tempo;
    - `midiformat` passing controllers, pitch bend and aftertouch through unchanged;
    - Print: it uses the Live API from the script (`Track.create_midi_clip` for the Arrangement, then `add_new_notes`, with the older `set_notes` calls as a fallback). The calls are tested against a stand-in for Live, not Live itself. Every stage is written to the Max Console as `HyperArp print: ...`, so if nothing appears, the console shows how far it got;
    - Swing: every second step counted from the last pattern restart is delayed, not every off-beat of Live's grid.
@@ -54,6 +53,7 @@ and its INT / SEMI switch are saved with the set too. Hover over anything for a 
 
 ## Tests (no Max needed)
 `node tests/brain_test.js dist` (chords, inversions, every style, strum, velocity curves, hold, clock messages, saving),
+`node tests/patch_sim.js dist` (runs the whole built patch with the real scripts on a virtual clock and checks the MIDI that comes out: timing, note-offs, knobs, displays, Print),
 `node tests/layout_check.js dist` (patch cords, parameter names and defaults, overlaps, gaps),
 `node tests/freeze_test.js` (the single file holds exactly the tested scripts),
 `node tests/es5_check.js dist` (the scripts parse as the old JavaScript Max runs; needs `npm install --no-save acorn`),

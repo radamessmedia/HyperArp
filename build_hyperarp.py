@@ -205,7 +205,7 @@ INFO = {
     "Step Vel Cycle": "How many steps the step curve spans before it starts again. Pattern = the whole pattern.",
     "Hold": "Keeps the pattern playing after you let go of the keys. New keys replace it; keys added while others are held join it.",
     "Retrigger": "On: every new key restarts the pattern from its first step.",
-    "Sync": "On: the Rate knob is in note values and the steps lock to Live's grid while Live is playing. Off: Rate is in milliseconds.",
+    "Sync": "On: the Rate knob is in note values of Live's tempo. Off: Rate is in milliseconds. Either way the pattern starts on the first note.",
     "Velocity": "How much the played velocity counts. 0% = every chord starts from velocity 100, 100% = as played.",
     "Chance": "The chance that a step is played. Below 100% steps are left out at random.",
 }
@@ -302,20 +302,18 @@ def build_device():
     tp = p.obj("thispatcher", 480, 300, ins=1, outs=2, otypes=["", ""])
     c(brain, 7, tp, 0)          # shows the Rate knob that is in use (synced / free)
 
-    # ---- init: Live's tempo and transport state, then draw the displays
+    # ---- init: Live's tempo, then draw the displays
     td = p.obj("live.thisdevice", 20, 20, ins=1, outs=3, otypes=["bang", "int", "int"])
     tb2 = p.obj("t b b", 20, 55, outs=2, otypes=["bang", "bang"])
     m_path = p.msg("path live_set", 140, 90)
     lpath = p.obj("live.path", 140, 125, ins=1, outs=3, otypes=["", "", ""])
     otempo = p.obj("live.observer tempo", 140, 160, ins=2, outs=2, otypes=["", ""])
-    oplay = p.obj("live.observer is_playing", 300, 160, ins=2, outs=2, otypes=["", ""])
     ptempo = p.obj("prepend tempo", 140, 195)
-    pplay = p.obj("prepend playing", 300, 195)
     m_init = p.msg("init", 20, 90)
     c(td, 0, tb2, 0); c(tb2, 1, m_path, 0); c(tb2, 0, m_init, 0)
-    c(m_path, 0, lpath, 0); c(lpath, 0, otempo, 1); c(lpath, 0, oplay, 1)
-    c(otempo, 0, ptempo, 0); c(oplay, 0, pplay, 0)
-    c(ptempo, 0, brain, 0); c(pplay, 0, brain, 0); c(m_init, 0, brain, 0)
+    c(m_path, 0, lpath, 0); c(lpath, 0, otempo, 1)
+    c(otempo, 0, ptempo, 0)
+    c(ptempo, 0, brain, 0); c(m_init, 0, brain, 0)
 
     # ---- MIDI in: notes go to the brain (they are not passed on); everything else passes straight through
     mi = p.obj("midiin", 20, 420, ins=1, outs=1, otypes=["int"])
@@ -329,12 +327,12 @@ def build_device():
     c(mf, 0, mo, 0)
 
     # ---- the player. It runs in Max's timing thread; the brain only fills in the table of steps.
-    # clocks: one locked to Live's transport (while Live plays, Sync on), one in milliseconds (otherwise)
-    msync = p.obj("metro 8n @quantize 8n", 420, 420, ins=2, outs=1, otypes=["bang"])
-    mfree = p.obj("metro 125", 600, 420, ins=2, outs=1, otypes=["bang"])
-    c(brain, 2, msync, 0); c(brain, 3, mfree, 0)
+    # clock: a metro in milliseconds, started by the brain the moment the first key arrives (the brain keeps its
+    # interval at the Rate's note value for Live's tempo, or at Rate Free)
+    mfree = p.obj("metro 125", 420, 420, ins=2, outs=1, otypes=["bang"])
+    c(brain, 3, mfree, 0)
     tick = p.obj("t b b", 420, 460, outs=2, otypes=["bang", "bang"])
-    c(msync, 0, tick, 0); c(mfree, 0, tick, 0)
+    c(mfree, 0, tick, 0)
     # swing: every second step gets an extra delay (the right outlet of [t b b] fires first)
     par = p.obj("i", 600, 500, ins=2, outs=1, otypes=["int"])
     pt = p.obj("t i i", 600, 535, outs=2, otypes=["int", "int"])

@@ -17,7 +17,7 @@ ok(Object.keys(pat.parameters).filter(k => k.startsWith('obj-')).length === long
 const brainSrc = fs.readFileSync(DIST + '/hyperarp_brain.js', 'utf8');
 const brain = boxes.find(b => /^js hyperarp_brain/.test(b.text || ''));
 const dest = o => L.filter(l => l.source[0] === brain.id && l.source[1] === o).map(l => { const d = byId[l.destination[0]]; return (d.text || d.filename || d.maxclass).split(' ')[0] + ':' + l.destination[1]; }).sort().join(' ');
-const want = { 0: 'coll:0', 1: '%:1', 2: 'metro:0', 3: 'metro:0', 4: 'i:1 i:1', 5: '*:1', 6: 'hyperarp_view.js:0', 7: 'thispatcher:0', 8: 'hyperarp_chord.js:0', 9: 'hyperarp_strum.js:0', 10: 'hyperarp_vel.js:0', 11: 'hyperarp_vel.js:0' };
+const want = { 0: 'coll:0', 1: '%:1', 2: '', 3: 'metro:0', 4: 'i:1 i:1', 5: '*:1', 6: 'hyperarp_view.js:0', 7: 'thispatcher:0', 8: 'hyperarp_chord.js:0', 9: 'hyperarp_strum.js:0', 10: 'hyperarp_vel.js:0', 11: 'hyperarp_vel.js:0' };
 const wrong = Object.keys(want).filter(o => dest(+o) !== want[o]);
 ok(wrong.length === 0 && brain.numoutlets === 12 && +brainSrc.match(/outlets = (\d+)/)[1] === 12, 'the brain\'s 12 outlets go where the script expects' + (wrong.length ? ' (wrong: ' + wrong.map(o => o + ' -> ' + dest(+o)).join('; ') + ')' : ''));
 

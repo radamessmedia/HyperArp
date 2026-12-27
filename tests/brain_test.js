@@ -94,17 +94,15 @@ const pitches = r => r.brain.state().steps.map(s => s.map(n => n.p).sort((a, b) 
   const t = r.table();
   ok(t.n === 3 && eq(t.rows[0], [60, 100, 0, 125, 64, 100, 0, 125, 67, 100, 0, 125]), 'table row = pitch velocity delay length per note; 1/8 at 120 BPM, Gate 50% = 125 ms');
   ok(r.out.some(m => m[0] === 4 && m[1] === 0), 'first key restarts the pattern');
-  ok(eq(r.out.filter(m => m[0] === 3), [[3, 'interval', 250], [3, 1]]) && !r.out.some(m => m[0] === 2), 'Live stopped: the free clock runs at the tempo (250 ms)');
-  b.msg('playing', 1);
-  ok(eq(r.out.filter(m => m[0] === 2 || m[0] === 3).slice(-4), [[3, 0], [2, 'interval', '8n'], [2, 'quantize', '8n'], [2, 1]]), 'Live starts: switch to the transport-locked clock at 8n');
+  ok(eq(r.out.filter(m => m[0] === 3), [[3, 'interval', 250], [3, 1]]) && !r.out.some(m => m[0] === 2), 'first key: the clock is set to the step length (1/8 at 120 = 250 ms) and started at once');
   b.p('rate', 9);
-  ok(eq(r.out.filter(m => m[0] === 2).slice(-2), [[2, 'interval', '16n'], [2, 'quantize', '16n']]) && r.table().rows[0][3] === 62.5, 'Rate 1/16: clock retimed without a restart, notes 62.5 ms');
+  ok(eq(r.out.filter(m => m[0] === 3).slice(-1), [[3, 'interval', 125]]) && r.out.filter(m => m[0] === 3 && m[1] === 1).length === 1 && r.table().rows[0][3] === 62.5, 'Rate 1/16: clock retimed to 125 ms without a restart, notes 62.5 ms');
   b.msg('tempo', 60);
-  ok(r.table().rows[0][3] === 125, 'tempo change rescales the note lengths');
+  ok(eq(r.out.filter(m => m[0] === 3).slice(-1), [[3, 'interval', 250]]) && r.table().rows[0][3] === 125, 'tempo change: the clock and the note lengths follow');
   b.p('sync', 0);
-  ok(eq(r.out.filter(m => m[0] === 2 || m[0] === 3).slice(-3), [[2, 0], [3, 'interval', 125], [3, 1]]) && r.out.some(m => m[0] === 7 && m[2] === 'show' && m[3] === 'RateFree'), 'Sync off: free clock at Rate Free ms, and the ms knob is shown');
+  ok(eq(r.out.filter(m => m[0] === 3).slice(-1), [[3, 'interval', 125]]) && r.out.some(m => m[0] === 7 && m[2] === 'show' && m[3] === 'RateFree'), 'Sync off: clock at Rate Free ms, and the ms knob is shown');
   b.note(60, 0);
-  ok(r.brain.state().clockMode === '' && eq(r.last(3), [3, 0]), 'key up: clock stops');
+  ok(r.brain.state().clockMode === false && eq(r.last(3), [3, 0]), 'key up: clock stops');
   const view = r.last(6 - 0); ok(r.out.filter(m => m[0] === 6 && m[1] === 'pat').pop()[2] === 0, 'no keys: the view gets a preview pattern (not active)'); }
 
 { const r = rig(DIST); const b = r.brain; b.p('strum', 0); b.p('invs', 3);
@@ -165,10 +163,10 @@ const pitches = r => r.brain.state().steps.map(s => s.map(n => n.p).sort((a, b) 
 
 { const r = rig(DIST); const b = r.brain;       // Hold
   b.p('hold', 1); b.note(60, 100); b.note(64, 100); b.note(60, 0); b.note(64, 0);
-  ok(r.brain.state().latched.length === 2 && r.brain.state().clockMode === 'F', 'Hold: the pattern keeps playing after the keys are released');
+  ok(r.brain.state().latched.length === 2 && r.brain.state().clockMode === true, 'Hold: the pattern keeps playing after the keys are released');
   b.note(67, 100); ok(eq(r.brain.state().latched.map(x => x[0]), [67]), 'Hold: a new key replaces the held chord');
   b.note(69, 100); ok(r.brain.state().latched.length === 2, 'Hold: a key added while another is down joins it');
-  b.note(67, 0); b.note(69, 0); b.p('hold', 0); ok(r.brain.state().latched.length === 0 && r.brain.state().clockMode === '', 'Hold off: everything stops');
+  b.note(67, 0); b.note(69, 0); b.p('hold', 0); ok(r.brain.state().latched.length === 0 && r.brain.state().clockMode === false, 'Hold off: everything stops');
   b.p('retrig', 1); b.note(60, 100); r.out.length = 0; b.note(64, 100); ok(r.out.some(m => m[0] === 4), 'Retrigger: a new key restarts the pattern');
   b.p('retrig', 0); r.out.length = 0; b.note(67, 100); ok(!r.out.some(m => m[0] === 4), 'Retrigger off: it does not'); }
 
@@ -189,4 +187,4 @@ function degs(r) { return r.brain.state().mask.filter(Boolean); }
   const st = r.brain.state().steps; ok(st.length === 256, 'pattern length is capped at 256 steps');
   ok(st.every(s => s.every(n => n.p >= 0 && n.p <= 127 && n.v >= 1 && n.v <= 127 && n.d >= 0 && n.len >= 5)), 'every note has a valid pitch, velocity, delay and length');
   b.p('seqsteps', 8); b.p('octave', 3); ok(r.brain.state().steps.length === 256, 'still 256 with Steps and Octave on top');
-  b.panic(); ok(r.brain.state().clockMode === '', 'panic stops the clock'); }
+  b.panic(); ok(r.brain.state().clockMode === false, 'panic stops the clock'); }

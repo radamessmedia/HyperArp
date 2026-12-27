@@ -5,12 +5,12 @@
 // For every step the table ([coll]) holds:  pitch velocity delay-ms length-ms  (x number of notes).
 // Everything here can be edited: the scales, the styles and the curves are plain tables and functions.
 
-var VERSION = "0.5";
+var VERSION = "0.6";
 post("HyperArp brain", VERSION, "loaded\n");
 
 inlets = 1;
 outlets = 12;
-// outlets: 0 step table (coll)   1 number of steps   2 tempo-synced clock   3 free clock (ms)
+// outlets: 0 step table (coll)   1 number of steps   2 (not used)   3 clock (a metro in ms)
 //          4 restart the pattern (0)   5 swing delay in ms   6 pattern view   7 thispatcher (show / hide)
 //          8 chord view   9 strum view   10 voice velocity view   11 step velocity view
 
@@ -63,13 +63,13 @@ var labelMode = 0;               // what the grid's cells are labelled with: 0 =
 var CHROMATIC = 14;              // the Chromatic scale's place in SCALES: choosing it switches the labels to semitones
 var modeBefore = 0;              // the label mode to go back to when another scale is chosen
 var loadedInChromatic = false;   // a set saved in Chromatic was just loaded and the Scale menu has not caught up yet
-var tempo = 120, playing = 0;
+var tempo = 120;
 var phys = {};                   // keys physically down: pitch -> velocity
 var physCount = 0;
 var latched = [];                // the notes the arpeggio is built from, in the order played: [pitch, velocity]
 var steps = [];                  // the pattern being played
-var clockMode = "";              // "" stopped, "S" synced to Live's transport, "F" free (ms)
-var clockArg = null;
+var clockOn = false;              // the clock is running
+var clockMs = null;              // its step length in ms
 var onceOrder = null;            // Random Once: the shuffled order, kept until the number of chords changes
 var rnd = Math.random;           // (tests replace this)
 
@@ -295,22 +295,19 @@ function refresh(restart) {
 }
 
 // ---------------------------------------------------------------- clock
-// Synced and Live is playing: a metro locked to Live's transport grid. Otherwise: a metro in milliseconds
-// (Live's own Arpeggiator also keeps running while the transport is stopped).
+// One metro in milliseconds. It starts the moment the first key arrives, so the pattern begins on the note itself,
+// whether you play it or a clip does, with Live running or stopped (as Live's own Arpeggiator does). With Sync on,
+// its step length is the Rate's note value at Live's tempo and follows tempo changes; with Sync off it is Rate Free.
+// (Up to v0.5 a second metro, locked to Live's grid, was used while Live played. A note sitting exactly on the grid
+// reaches this script a moment after the grid line, so that metro waited a whole step before the first chord.)
 function clock() {
-	var want = latched.length ? ((S.sync && playing) ? "S" : "F") : "";
-	var arg = want === "S" ? RATES[S.rate][0] : (want === "F" ? Math.max(5, stepMs()) : null);
-	if (want !== clockMode) {
-		if (clockMode === "S") outlet(2, 0);
-		if (clockMode === "F") outlet(3, 0);
-		clockMode = want; clockArg = null;
-		if (want === "S") { outlet(2, "interval", arg); outlet(2, "quantize", arg); outlet(2, 1); }
-		if (want === "F") { outlet(3, "interval", arg); outlet(3, 1); }
-		clockArg = arg;
-	} else if (want && arg !== clockArg) {
-		if (want === "S") { outlet(2, "interval", arg); outlet(2, "quantize", arg); }
-		else outlet(3, "interval", arg);
-		clockArg = arg;
+	var want = latched.length > 0, arg = want ? Math.max(5, stepMs()) : null;
+	if (want !== clockOn) {
+		clockOn = want; clockMs = arg;
+		if (want) { outlet(3, "interval", arg); outlet(3, 1); } else outlet(3, 0);
+	} else if (want && arg !== clockMs) {
+		outlet(3, "interval", arg);
+		clockMs = arg;
 	}
 }
 
@@ -388,7 +385,6 @@ function tempo_(v) { if (v > 0 && v !== tempo) { tempo = v; refresh(false); } }
 function anything() {
 	var a = arrayfromargs(arguments);
 	if (messagename === "tempo") tempo_(a[0]);
-	else if (messagename === "playing") { playing = a[0] ? 1 : 0; clock(); }
 }
 // the device has loaded: put everything on the displays
 function init() {
