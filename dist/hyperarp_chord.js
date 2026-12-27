@@ -58,8 +58,10 @@ function cellAt(x, y, w) {
 	}
 	return -1;
 }
-// INT / SEMI switch (top right), same look as the tag
-function modeRect(w) { return [w - 34, 0, 34, 14]; }
+// INT / SEMI switch (top right), same look as the tag. It stops GAP pixels short of the right edge, so a thin
+// dark line separates it from the STRUM tag of the module next door.
+var GAP = 1;
+function modeRect(w) { return [w - 34 - GAP, 0, 34, 14]; }
 function inRect(x, y, r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
 
 function paint() {

@@ -7,12 +7,12 @@ then steps through its inversions in the order you pick (the styles of Live's Ar
 and it walks through each key's chord. Steps, Interval and Octave then repeat that arpeggio, shifted, into a longer chord sequence. Each chord can be strummed, and two velocity curves shape the notes
 inside a chord and the steps of the pattern. Same look and build system as Simplest.
 
-**Status: v0.4.** v0.1 to v0.3 have been loaded in Live. v0.4 (swap button, Print) is tested the same way as before but not yet loaded in Live. The logic, the patch wiring and the single-file packaging are covered
+**Status: v0.5.** v0.1 to v0.4 have been loaded in Live. v0.5 (Print to the Arrangement) is tested the same way as before but not yet loaded in Live. The logic, the patch wiring and the single-file packaging are covered
 by the tests below and the displays are rendered outside Max (`tests/preview.js`). See "First run" for what to check.
 
 | Module | What's in it |
 |---|---|
-| **Pattern** (big display) | The arpeggio as a piano roll: one column per step, one bar per note. Strummed notes start later in their column, louder notes are brighter, the step being played is green. With no keys held it shows what the key note alone would play. **Print** (printer button, bottom right): makes a MIDI clip of exactly what is shown (strum, swing, velocities and note lengths included) in the first empty Session clip slot of the device's track, and says which slot. |
+| **Pattern** (big display) | The arpeggio as a piano roll: one column per step, one bar per note. Strummed notes start later in their column, louder notes are brighter, the step being played is green. With no keys held it shows what the key note alone would play. **Print** (printer button, bottom right): makes a MIDI clip of exactly what is shown (strum, swing, velocities and note lengths included) on the device's track in the **Arrangement**, starting at the song position (the playhead, rounded down to a whole beat), and says where it went. If your Live cannot make Arrangement clips from a device, it uses the first empty Session slot and says so. |
 | **Style / Key / Scale** (under the display) | **Style**: Up, Down, UpDown, DownUp, Up & Down, Down & Up, Converge, Diverge, Con & Diverge, Pinky Up, Pinky UpDown, Thumb Up, Thumb UpDown, Play Order, Chord Trigger, Random, Random Other, Random Once. **Key** and **Scale** (15 scales): keys outside the scale snap down to the nearest scale note. |
 | **Arp knobs** | **Rate** (note values, or milliseconds with Sync off), **Gate** (1-200%), **Swing**. |
 | **Inversion knobs** | **Invs**: how many inversions the pattern climbs through (0 = one position only). **Start**: the inversion it starts from (negative = downwards). **Repeat**: times each chord is played. |
@@ -33,13 +33,13 @@ and its INT / SEMI switch are saved with the set too. Hover over anything for a 
 - **Loose files (for editing):** `dist/`: `HyperArp.amxd` plus its `.js` files, which must stay in one folder.
 
 ## First run: what to check
-1. The device loads with no errors in the Max Console (it prints `HyperArp brain 0.4 loaded`).
+1. The device loads with no errors in the Max Console (it prints `HyperArp brain 0.5 loaded`).
 2. Hold a key with Live stopped: chords play at the Rate. Start Live: they lock to the grid.
 3. Things I could not verify without Max, in order of likelihood to need a tweak:
    - the transport-locked clock (`metro` with `interval` / `quantize` set by message) and the hand-over between
      it and the free clock when Live starts or stops;
    - `midiformat` passing controllers, pitch bend and aftertouch through unchanged;
-   - Print: it uses the Live API from the script (`create_clip`, then `add_new_notes`, with the older `set_notes` calls as a fallback). The calls are tested against a stand-in for Live, not Live itself. If nothing appears, the Max Console will say why;
+   - Print: it uses the Live API from the script (`Track.create_midi_clip` for the Arrangement, then `add_new_notes`, with the older `set_notes` calls as a fallback). The calls are tested against a stand-in for Live, not Live itself. Every stage is written to the Max Console as `HyperArp print: ...`, so if nothing appears, the console shows how far it got;
    - Swing: every second step counted from the last pattern restart is delayed, not every off-beat of Live's grid.
 
 ## How it's built (all of it is editable)
@@ -60,7 +60,7 @@ and its INT / SEMI switch are saved with the set too. Hover over anything for a 
 `node tests/preview.js dist preview.png` (draws the device with the real display scripts; needs `npm install --no-save canvas`).
 
 ## Known limits / ideas for next steps
-- Print writes to Session clip slots only (not the Arrangement), and a pattern rolled at random is printed as it is at that moment.
+- Print puts the clip at the song position; a clip already there is overwritten for that stretch, as when you insert one by hand. A pattern rolled at random is printed as it is at that moment.
 - Random styles, Chance, Random velocity and Human are rolled once per round of the pattern, not per step.
 - No Groove menu, Offset, Repeats-count or velocity Decay/Target as in Live's Arpeggiator.
 - In SEMI mode outside the Chromatic scale, the labels are exact for the key note; on other scale notes a cell can be a semitone off (a third is 3 or 4 semitones depending on the note).

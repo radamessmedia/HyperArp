@@ -5,7 +5,7 @@
 // For every step the table ([coll]) holds:  pitch velocity delay-ms length-ms  (x number of notes).
 // Everything here can be edited: the scales, the styles and the curves are plain tables and functions.
 
-var VERSION = "0.4";
+var VERSION = "0.5";
 post("HyperArp brain", VERSION, "loaded\n");
 
 inlets = 1;
@@ -397,20 +397,25 @@ function init() {
 	refresh(false);
 }
 // ---------------------------------------------------------------- print: the pattern in the view becomes a MIDI clip
-// Makes a clip in the first empty Session slot of this device's track and writes the pattern into it, exactly as
-// shown in the view (strum, swing, velocities and note lengths included; with no keys held, the preview pattern).
-function say(t) { outlet(6, "say", t); }
-function print() {
+// Makes a MIDI clip on this device's track in the ARRANGEMENT, starting at the song position (the playhead, rounded
+// down to a whole beat), and writes the pattern into it exactly as shown in the view (strum, swing, velocities and
+// note lengths included; with no keys held, the preview pattern). Every stage is reported in the Max Console.
+// If this Live cannot make Arrangement clips from a device, the clip goes to the first empty Session slot instead.
+function say(t) { outlet(6, "say", t); post("HyperArp print: " + t + "\n"); }
+// a number out of whatever the Live API hands back (a number, a one-item list, or text)
+function num(v) {
+	if (v instanceof Array) v = v[0];
+	var n = Number(v);
+	return isNaN(n) ? parseFloat(String(v)) : n;
+}
+function apiOk(a) { return a && num(a.id) !== 0 && !isNaN(num(a.id)); }
+function printclip() {
 	if (!steps.length) { say("Nothing to print"); return; }
 	try {
 		var dev = new LiveAPI("this_device"), m = String(dev.unquotedpath).match(/^live_set tracks \d+/);
+		post("HyperArp print: device at " + dev.unquotedpath + "\n");
 		if (!m) { say("Print needs the device on a MIDI track"); return; }
-		var track = new LiveAPI(m[0]), n = track.getcount("clip_slots"), slotPath = null, slot = null, i;
-		for (i = 0; i < n; i++) {
-			slot = new LiveAPI(m[0] + " clip_slots " + i);
-			if (Number(slot.get("has_clip")) === 0) { slotPath = m[0] + " clip_slots " + i; break; }
-		}
-		if (!slotPath) { say("No empty clip slot on this track"); return; }
+		var track = new LiveAPI(m[0]);
 		var sm = stepMs(), sb = S.sync ? RATES[S.rate][1] : sm * tempo / 60000;      // one step in beats
 		var len = Math.max(0.0625, steps.length * sb), notes = [];
 		for (var st = 0; st < steps.length; st++) {
@@ -421,8 +426,35 @@ function print() {
 				notes.push({ pitch: nt.p, start_time: t0, duration: Math.max(0.01, nt.len / sm * sb), velocity: nt.v });
 			}
 		}
-		slot.call("create_clip", len);
-		var clip = new LiveAPI(slotPath + " clip");
+		// 1. the Arrangement, at the song position
+		var at = Math.max(0, Math.floor(num(new LiveAPI("live_set").get("current_song_time")) + 1e-6));
+		if (isNaN(at)) at = 0;
+		var clip = null, where = "";
+		var made = track.call("create_midi_clip", at, len);
+		post("HyperArp print: create_midi_clip at beat " + at + ", " + len + " beats ->", made, "\n");
+		if (made instanceof Array && made.length > 1) clip = new LiveAPI("id " + made[made.length - 1]);
+		if (!apiOk(clip)) {                              // no id came back: look for the new clip on the track
+			clip = null;
+			var na = track.getcount("arrangement_clips");
+			for (var c = 0; c < na; c++) {
+				var cand = new LiveAPI(m[0] + " arrangement_clips " + c);
+				if (apiOk(cand) && Math.abs(num(cand.get("start_time")) - at) < 0.001 && countNotes(cand, len) <= 0) { clip = cand; break; }
+			}
+		}
+		if (clip) where = "the Arrangement at beat " + (at + 1);
+		// 2. this Live has no Arrangement clips for devices: the first empty Session slot
+		if (!clip) {
+			var n = track.getcount("clip_slots"), slotPath = null, slot = null, i;
+			for (i = 0; i < n; i++) {
+				slot = new LiveAPI(m[0] + " clip_slots " + i);
+				if (num(slot.get("has_clip")) === 0) { slotPath = m[0] + " clip_slots " + i; break; }
+			}
+			if (!slotPath) { say("No Arrangement clip possible in this Live, and no empty clip slot"); return; }
+			slot.call("create_clip", len);
+			clip = new LiveAPI(slotPath + " clip");
+			if (!apiOk(clip)) { say("Could not make a clip (see the Max Console)"); return; }
+			where = "Session slot " + (i + 1) + " (no Arrangement clips in this Live)";
+		}
 		clip.call("add_new_notes", { notes: notes });        // Live 11 and later
 		if (countNotes(clip, len) === 0) {                   // nothing arrived: the older way (Live 10)
 			clip.call("set_notes");
@@ -432,10 +464,9 @@ function print() {
 			clip.call("done");
 		}
 		clip.set("name", "HyperArp " + KEYS[S.key]);
-		say("Printed " + notes.length + " notes to clip slot " + (i + 1));
+		say("Printed " + notes.length + " notes to " + where);
 	} catch (e) {
-		say("Print failed (see the Max Console)");
-		post("HyperArp print:", e, "\n");
+		say("Print failed: " + e);
 	}
 }
 // how many notes the clip holds, or -1 if that cannot be told

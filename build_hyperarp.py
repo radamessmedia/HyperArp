@@ -214,7 +214,7 @@ JSUI_INFO = {
     "view": ("Pattern", "The arpeggio as a piano roll: one column per step, one bar per note. Strummed notes start later in "
                         "their column, louder notes are brighter, the step being played is green. With no keys held it "
                         "shows what the key note alone would play. Printer button (bottom right): makes a MIDI clip "
-                        "of what is shown, in the first empty clip slot of this track."),
+                        "of what is shown on this track in the Arrangement, at the song position (playhead)."),
     "swap": ("Steps First", "Swaps the order of the two modules either side of it. Off: inversions first, then Steps / Interval "
                             "/ Octave repeat the finished arpeggio (C, C/E, then Dm, Dm/F ...). On: the stepping first, then "
                             "the inversions over all of it (C, Dm, Em, then C/E, Dm/F, Em/G). Automate it as Steps First."),
@@ -444,7 +444,8 @@ def build_device():
         for j, t in enumerate(targets):
             c(rt, j, t, 0)
 
-    # ---- OUT: Hold / Retrig / Sync buttons (the look of Simplest's Mono / Last Played / Global), Vel, Chance
+    # ---- OUT: Hold / Retrig / Sync buttons (the look of Simplest's Mono / Last Played / Global), Vel, Chance.
+    # Chance sits at KNOB_Y, level with every other knob of the bottom row; Vel is centred between it and the buttons.
     OUT_X, OUT_W, OBH = 921, int(DEVICE_W) - 922 + 2, 17
     DARK = [0.08, 0.08, 0.10, 1.0]
     OFFBG = [0.11, 0.115, 0.14, 1.0]
@@ -456,8 +457,8 @@ def build_device():
     ctl += [("hold", text([OUT_X, -1, OUT_W, OBH + 2], "Hold", "Hold", "Hold", 1, initial=0, style=seglook)),
             ("retrig", text([OUT_X, OBH, OUT_W, OBH + 1], "Retrigger", "Retrig", "Retrig", 1, initial=0, style=seglook)),
             ("sync", text([OUT_X, 2 * OBH, OUT_W, OBH + 1], "Sync", "Sync", "Free", 1, texton="Sync", initial=1, style=seglook)),
-            ("velsens", knob(929, "Vel", "Velocity", "Vel", y=57, mn=0, mx=100, unit=5, initial=100.0)),
-            ("chance", knob(929, "Chance", "Chance", "Chance", y=113, mn=0, mx=100, unit=5, initial=100.0))]
+            ("velsens", knob(929, "Vel", "Velocity", "Vel", y=58, mn=0, mx=100, unit=5, initial=100.0)),
+            ("chance", knob(929, "Chance", "Chance", "Chance", y=KNOB_Y, mn=0, mx=100, unit=5, initial=100.0))]
 
     for k, (name, oid) in enumerate(ctl):
         pp = p.obj("prepend p " + name, 20 + 130 * (k % 12), 1000 + 40 * (k // 12), w=120)

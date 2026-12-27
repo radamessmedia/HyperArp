@@ -50,24 +50,28 @@ const pitches = r => r.brain.state().steps.map(s => s.map(n => n.p).sort((a, b) 
   b.p('style', 0); b.p('seqsteps', 1); b.p('stepsfirst', 0); const off = JSON.stringify(pitches(r)); b.p('stepsfirst', 1); ok(JSON.stringify(pitches(r)) === off, 'with Steps 1 and Octave 0 the button changes nothing'); }
 
 { const r = rig(DIST); const b = r.brain; b.p('invs', 1); b.p('strum', 50); b.p('swing', 50); b.p('gate', 100);     // print
-  b.note(60, 100); b.print();
-  const L = r.live, call = n => L.calls.filter(c => c[0] === n);
-  ok(eq(call('create_clip')[0], ['create_clip', 'live_set tracks 2 clip_slots 1', 1]), 'Print: a clip in the first EMPTY slot of the device\'s track (slot 2), two 1/8 steps = 1 beat long');
-  ok(L.clipNotes.length === 6 && call('add_new_notes')[0][1] === 'live_set tracks 2 clip_slots 1 clip' && call('set_notes').length === 0, 'six notes written with add_new_notes; the old way is not used when that worked');
+  b.note(60, 100); b.printclip();
+  const L = r.live, call = n => L.calls.filter(c => c[0] === n), said = x => x.last(6).slice(2).join(' ');
+  ok(eq(call('create_midi_clip')[0], ['create_midi_clip', 'live_set tracks 2', 8, 1]), 'Print: an Arrangement clip on the device\'s track at the song position (8.3 -> beat 8), two 1/8 steps = 1 beat long');
+  ok(L.clipNotes.length === 6 && call('add_new_notes')[0][1] === 'id 77' && call('set_notes').length === 0 && call('create_clip').length === 0, 'six notes written into that clip with add_new_notes; no Session clip, no old-style calls');
   const n0 = L.clipNotes[0], n2 = L.clipNotes[2], n3 = L.clipNotes[3];
   ok(n0.pitch === 60 && n0.start_time === 0 && n0.duration === 0.5 && n0.velocity === 100, 'first note: C3 at 0, an eighth long (Gate 100%), velocity 100');
   ok(Math.abs(n2.start_time - 0.25) < 1e-9, 'strum is in the clip: the third note of the chord starts half a step late (0.25 beats)');
   ok(Math.abs(n3.start_time - 0.625) < 1e-9, 'swing is in the clip: the second step starts a quarter step late (0.5 + 0.125 beats)');
-  ok(r.last(6)[1] === 'say' && /Printed 6 notes to clip slot 2/.test(r.last(6).slice(2).join(' ')) && call('set')[0][3] === 'HyperArp C', 'the view says what happened; the clip is named');
-  b.print(); ok(eq(call('create_clip')[1].slice(0, 2), ['create_clip', 'live_set tracks 2 clip_slots 2']), 'printing again uses the next empty slot');
-  b.print(); ok(call('create_clip').length === 2 && /No empty clip slot/.test(r.last(6).slice(2).join(' ')), 'no empty slot: nothing is made, and the view says so');
-  const r2 = rig(DIST, { live: { path: 'live_set tracks 0 devices 1 chains 0 devices 2', slots: [0], legacy: true } }); r2.brain.note(60, 100); r2.brain.print();
-  ok(r2.live.clipNotes.length === 9 && r2.live.calls.some(c => c[0] === 'note' && c[2] === 60 && c[3] === '0.0000') && r2.live.calls.some(c => c[0] === 'done'), 'inside a rack, on a Live without add_new_notes: falls back to the old note-by-note calls');
-  const r3 = rig(DIST, { live: { path: 'live_set return_tracks 0 devices 0', slots: [0] } }); r3.brain.init(); r3.brain.print();
-  ok(!r3.live.calls.some(c => c[0] === 'create_clip') && /MIDI track/.test(r3.last(6).slice(2).join(' ')), 'not on a normal track: says so, makes nothing');
-  const r4 = rig(DIST); r4.brain.init(); r4.brain.print(); ok(r4.live.clipNotes.length === 9, 'no keys held: prints the preview pattern shown in the view');
-  const r5 = rig(DIST); r5.brain.p('sync', 0); r5.brain.p('ratefree', 250); r5.brain.note(60, 100); r5.brain.print();
-  ok(Math.abs(r5.live.calls.find(c => c[0] === 'create_clip')[2] - 1.5) < 1e-9, 'Sync off: 250 ms steps at 120 BPM = half a beat each (3 steps = 1.5 beats)'); }
+  ok(r.last(6)[1] === 'say' && /Printed 6 notes to the Arrangement at beat 9/.test(said(r)) && call('set')[0][3] === 'HyperArp C', 'the view says what happened; the clip is named');
+  const rn = rig(DIST, { live: { noId: true, songTime: 0 } }); rn.brain.note(60, 100); rn.brain.printclip();
+  ok(rn.live.clipNotes.length === 9 && rn.live.calls.some(c => c[0] === 'add_new_notes' && c[1] === 'live_set tracks 2 arrangement_clips 0') && /Arrangement at beat 1/.test(said(rn)), 'if Live hands back no clip id, the new clip is found on the track by its start time');
+  const rs = rig(DIST, { live: { arrangement: false } }); rs.brain.note(60, 100); rs.brain.printclip();
+  ok(eq(rs.live.calls.find(c => c[0] === 'create_clip').slice(0, 2), ['create_clip', 'live_set tracks 2 clip_slots 1']) && rs.live.clipNotes.length === 9 && /Session slot 2/.test(said(rs)), 'a Live without Arrangement clips for devices: first EMPTY Session slot instead, and the view says so');
+  const rf = rig(DIST, { live: { arrangement: false, slots: [1, 1] } }); rf.brain.note(60, 100); rf.brain.printclip();
+  ok(!rf.live.calls.some(c => c[0] === 'create_clip') && /no empty clip slot/.test(said(rf)), 'neither possible: nothing is made, and the view says so');
+  const r2 = rig(DIST, { live: { path: 'live_set tracks 0 devices 1 chains 0 devices 2', legacy: true } }); r2.brain.note(60, 100); r2.brain.printclip();
+  ok(r2.live.calls.find(c => c[0] === 'create_midi_clip')[1] === 'live_set tracks 0' && r2.live.clipNotes.length === 9 && r2.live.calls.some(c => c[0] === 'note' && c[2] === 60 && c[3] === '0.0000') && r2.live.calls.some(c => c[0] === 'done'), 'inside a rack the track is still found; where add_new_notes writes nothing, the old note-by-note calls are used');
+  const r3 = rig(DIST, { live: { path: 'live_set return_tracks 0 devices 0' } }); r3.brain.init(); r3.brain.printclip();
+  ok(!r3.live.calls.some(c => /create/.test(c[0])) && /MIDI track/.test(said(r3)), 'not on a normal track: says so, makes nothing');
+  const r4 = rig(DIST); r4.brain.init(); r4.brain.printclip(); ok(r4.live.clipNotes.length === 9, 'no keys held: prints the preview pattern shown in the view');
+  const r5 = rig(DIST); r5.brain.p('sync', 0); r5.brain.p('ratefree', 250); r5.brain.note(60, 100); r5.brain.printclip();
+  ok(Math.abs(r5.live.calls.find(c => c[0] === 'create_midi_clip')[3] - 1.5) < 1e-9, 'Sync off: 250 ms steps at 120 BPM = half a beat each (3 steps = 1.5 beats)'); }
 
 { const r = rig(DIST); const b = r.brain;       // grid labels
   const lastOf = n => r.out.filter(m => m[0] === 8 && m[1] === n).pop();

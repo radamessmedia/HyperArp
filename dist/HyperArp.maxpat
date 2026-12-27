@@ -1161,7 +1161,7 @@
      ],
      "filename": "hyperarp_view.js",
      "parameter_enable": 0,
-     "annotation": "The arpeggio as a piano roll: one column per step, one bar per note. Strummed notes start later in their column, louder notes are brighter, the step being played is green. With no keys held it shows what the key note alone would play. Printer button (bottom right): makes a MIDI clip of what is shown, in the first empty clip slot of this track.",
+     "annotation": "The arpeggio as a piano roll: one column per step, one bar per note. Strummed notes start later in their column, louder notes are brighter, the step being played is green. With no keys held it shows what the key note alone would play. Printer button (bottom right): makes a MIDI clip of what is shown on this track in the Arrangement, at the song position (playhead).",
      "annotation_name": "Pattern",
      "border": 0
     }
@@ -4057,7 +4057,7 @@
      "numoutlets": 0,
      "patching_rect": [
       2329.0,
-      357.0,
+      358.0,
       44.0,
       13.0
      ],
@@ -4065,7 +4065,7 @@
      "presentation": 1,
      "presentation_rect": [
       929.0,
-      57.0,
+      58.0,
       44.0,
       13.0
      ],
@@ -4088,7 +4088,7 @@
      "numoutlets": 2,
      "patching_rect": [
       1929.0,
-      1070.0,
+      1071.0,
       44.0,
       35.0
      ],
@@ -4099,7 +4099,7 @@
      "presentation": 1,
      "presentation_rect": [
       929.0,
-      70.0,
+      71.0,
       44.0,
       35.0
      ],
@@ -4151,7 +4151,7 @@
      "numoutlets": 0,
      "patching_rect": [
       2329.0,
-      413.0,
+      411.0,
       44.0,
       13.0
      ],
@@ -4159,7 +4159,7 @@
      "presentation": 1,
      "presentation_rect": [
       929.0,
-      113.0,
+      111.0,
       44.0,
       13.0
      ],
@@ -4182,7 +4182,7 @@
      "numoutlets": 2,
      "patching_rect": [
       1929.0,
-      1126.0,
+      1124.0,
       44.0,
       35.0
      ],
@@ -4193,7 +4193,7 @@
      "presentation": 1,
      "presentation_rect": [
       929.0,
-      126.0,
+      124.0,
       44.0,
       35.0
      ],

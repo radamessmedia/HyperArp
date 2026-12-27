@@ -65,3 +65,7 @@ ok(off.length === 0, 'everything sits inside the ' + pat.devicewidth + ' x 169 d
     for (let y = Math.max(0, r[1]); y < Math.min(169, r[1] + r[3]); y++) for (let x = Math.max(0, r[0]); x < Math.min(W, r[0] + r[2]); x++) cover[y * W + x]++; }
   let gaps = 0, doubles = 0; for (const v of cover) { if (!v) gaps++; if (v > 1) doubles++; }
   ok(gaps === 0 && doubles === 0, 'background tiles and displays cover the device exactly once (gaps: ' + gaps + ' px, overlaps: ' + doubles + ' px)'); }
+{ const pr = n => boxes.find(b => val(b).parameter_longname === n).presentation_rect, row = ['Gate', 'Swing', 'Inversions', 'Repeats', 'Steps', 'Octave', 'Step Vel Start', 'Step Vel Cycle'];
+  ok(row.every(n => pr(n)[1] === pr('Chance')[1] && pr(n)[3] === pr('Chance')[3]), 'Chance is level with every knob of the bottom row (y ' + pr('Chance')[1] + ')');
+  const v = pr('Velocity'), btn = pr('Sync'); ok(v[1] - 13 >= btn[1] + btn[3] && v[1] + v[3] <= pr('Chance')[1] - 13, 'Vel fits between the three buttons and Chance without touching either');
+  const chordSrc = fs.readFileSync(DIST + '/hyperarp_chord.js', 'utf8'); ok(/var GAP = [1-3];/.test(chordSrc) && /w - 34 - GAP/.test(chordSrc), 'the INT switch stops short of the module edge: a thin line separates it from the STRUM tag'); }

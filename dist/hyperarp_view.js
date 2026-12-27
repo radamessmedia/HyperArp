@@ -2,13 +2,13 @@
 // start later in their column, louder notes are brighter. The step being played lights up.
 // With no keys held it shows (dimmed) what the key note alone would play.
 //
-//   printer button (bottom right)   make a MIDI clip of what is shown, in the first empty clip slot of this track
+//   printer button (bottom right)   make a MIDI clip of what is shown, on this track in the Arrangement, at the song position
 //
 // in:  pat <active> <steps> (step pitch velocity delay length) x n     delay / length as fractions of a step
 //      step <n>            the step being played
 //      info <key> <scale number> <steps>
 //      say <text>          a short note shown for a few seconds (the result of Print)
-// out: print
+// out: printclip
 
 mgraphics.init();
 mgraphics.relative_coords = 0;
@@ -154,7 +154,7 @@ function onclick(x, y) {
 	flash = 1;
 	noteOff.cancel();
 	noteOff.schedule(400);
-	outlet(0, "print");
+	outlet(0, "printclip");
 	mgraphics.redraw();
 }
 onclick.local = 1;
