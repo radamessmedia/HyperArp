@@ -166,7 +166,6 @@ KEY_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 SCALE_NAMES = ["Major", "Minor", "Dorian", "Phrygian", "Lydian", "Mixolydian", "Locrian", "Harmonic Minor",
                "Melodic Minor", "Major Pentatonic", "Minor Pentatonic", "Blues", "Whole Tone", "Diminished", "Chromatic"]
 RATE_NAMES = ["1/1", "1/2", "1/2T", "1/4", "1/4T", "1/8D", "1/8", "1/8T", "1/16D", "1/16", "1/16T", "1/32", "1/32T", "1/64"]
-INTERVALS = ["2nd", "3rd", "4th", "5th"]
 STRUM_DIRS = ["Up", "Down", "Alt", "Random"]
 CYCLE_NAMES = ["Pattern", "2", "3", "4", "6", "8", "12", "16"]
 
@@ -184,10 +183,11 @@ INFO = {
     "Inversions": "How many inversions the pattern climbs through after the starting one. 0 = the chord in one position only.",
     "Start Inversion": "The inversion the pattern starts from. Negative = downwards (the top note drops below the others).",
     "Repeats": "How many times each chord is played before the pattern moves on.",
-    "Voices": "Chord builder: how many notes are stacked. Turning this knob rebuilds the chord (a hand-edited chord is replaced).",
-    "Voice Interval": "Chord builder: the distance between neighbouring notes, in scale steps. 3rd = ordinary triads and "
-                      "seventh chords, 4th = quartal chords, 2nd = clusters. Turning this knob rebuilds the chord.",
-    "Octave": "Moves every chord up or down by octaves.",
+    "Voices": "Stacks copies of the chord in the grid on top of it. 1 = just the grid. Each copy is shifted by the "
+              "Interval knob from the one before. The grid itself is never changed.",
+    "Voice Interval": "How far each stacked copy (Voices) is shifted, in scale steps: semitones in the Chromatic scale, "
+                      "notes of the scale otherwise (2 = a third up, 4 = a fifth up, 7 = an octave in a 7-note scale).",
+    "Octave": "Moves the whole chord up or down by octaves, on top of the grid and the stacked copies.",
     "Strum Amount": "How much of the step the strum takes: 0% = all notes together, 100% = the last note lands on the next step.",
     "Strum Curve": "The strum's timing. 0 = even. Positive = slow start, then faster. Negative = fast start, then slower.",
     "Strum Direction": "Up = lowest note first, Down = highest first, Alt = up on one step and down on the next, Random.",
@@ -211,9 +211,11 @@ JSUI_INFO = {
     "view": ("Pattern", "The arpeggio as a piano roll: one column per step, one bar per note. Strummed notes start later in "
                         "their column, louder notes are brighter, the step being played is green. With no keys held it "
                         "shows what the key note alone would play."),
-    "chord": ("Chord Builder", "The cells are scale steps above the key you play (1 = that note, 3 = a third above, 8 = the "
-                               "octave). Click a cell to add or remove that note. Double-click empty space to go back to "
-                               "the chord the Voices and Interval knobs make. The bottom line spells the chord on the key note."),
+    "chord": ("Chord Builder", "The cells are scale steps above the key you play. Click a cell to add or remove that note. "
+                               "INT / SEMI (top right) switches the labels: INT = intervals (1 = the root, 3 = a third), "
+                               "SEMI = semitones above the root, starting at 0. Faint cells are notes added by the Voices "
+                               "and Interval knobs, which stack on top of the grid. Double-click empty space: back to a "
+                               "triad. The bottom line spells the whole chord on the key note."),
     "strum": ("Strum", "When each note of the chord is hit within a step. Drag left/right: Amount. Drag up/down: Curve "
                        "(double-click = even)."),
     "vvel": ("Voice Velocity", "Velocity across the notes of a chord, lowest note on the left. Drag up/down in the left half: "
@@ -392,8 +394,8 @@ def build_device():
 
     # ---- chord builder knobs
     cx = spread([44, 44, 44])
-    ctl += [("voices", knob(cx[0], "Voices", "Voices", "Voices", ptype=1, mn=1, mx=6, unit=0, initial=3)),
-            ("interval", knob(cx[1], "Interval", "Voice Interval", "Interval", ptype=2, enum=INTERVALS, unit=10, initial=1)),
+    ctl += [("voices", knob(cx[0], "Voices", "Voices", "Voices", ptype=1, mn=1, mx=6, unit=0, initial=1)),
+            ("interval", knob(cx[1], "Interval", "Voice Interval", "Interval", ptype=1, mn=1, mx=12, unit=9, units="+%d", initial=2)),
             ("octave", knob(cx[2], "Octave", "Octave", "Octave", ptype=1, mn=-3, mx=3, unit=0, initial=0))]
 
     # ---- strum knobs (right half of the module; the display on the left shows the values)

@@ -1188,7 +1188,7 @@
      ],
      "filename": "hyperarp_chord.js",
      "parameter_enable": 0,
-     "annotation": "The cells are scale steps above the key you play (1 = that note, 3 = a third above, 8 = the octave). Click a cell to add or remove that note. Double-click empty space to go back to the chord the Voices and Interval knobs make. The bottom line spells the chord on the key note.",
+     "annotation": "The cells are scale steps above the key you play. Click a cell to add or remove that note. INT / SEMI (top right) switches the labels: INT = intervals (1 = the root, 3 = a third), SEMI = semitones above the root, starting at 0. Faint cells are notes added by the Voices and Interval knobs, which stack on top of the grid. Double-click empty space: back to a triad. The bottom line spells the whole chord on the key note.",
      "annotation_name": "Chord Builder",
      "border": 0
     }
@@ -2184,11 +2184,11 @@
        "parameter_mmax": 6.0,
        "parameter_initial_enable": 1,
        "parameter_initial": [
-        3
+        1
        ]
       }
      },
-     "annotation": "Chord builder: how many notes are stacked. Turning this knob rebuilds the chord (a hand-edited chord is replaced).",
+     "annotation": "Stacks copies of the chord in the grid on top of it. 1 = just the grid. Each copy is shifted by the Interval knob from the one before. The grid itself is never changed.",
      "annotation_name": "Voices",
      "activedialcolor": [
       0.0,
@@ -2271,23 +2271,19 @@
       "valueof": {
        "parameter_longname": "Voice Interval",
        "parameter_shortname": "Interval",
-       "parameter_type": 2,
+       "parameter_type": 1,
        "parameter_invisible": 0,
-       "parameter_unitstyle": 10,
-       "parameter_enum": [
-        "2nd",
-        "3rd",
-        "4th",
-        "5th"
-       ],
-       "parameter_mmax": 3.0,
+       "parameter_unitstyle": 9,
+       "parameter_mmin": 1.0,
+       "parameter_mmax": 12.0,
        "parameter_initial_enable": 1,
        "parameter_initial": [
-        1
-       ]
+        2
+       ],
+       "parameter_units": "+%d"
       }
      },
-     "annotation": "Chord builder: the distance between neighbouring notes, in scale steps. 3rd = ordinary triads and seventh chords, 4th = quartal chords, 2nd = clusters. Turning this knob rebuilds the chord.",
+     "annotation": "How far each stacked copy (Voices) is shifted, in scale steps: semitones in the Chromatic scale, notes of the scale otherwise (2 = a third up, 4 = a fifth up, 7 = an octave in a 7-note scale).",
      "annotation_name": "Interval",
      "activedialcolor": [
       0.0,
@@ -2381,7 +2377,7 @@
        ]
       }
      },
-     "annotation": "Moves every chord up or down by octaves.",
+     "annotation": "Moves the whole chord up or down by octaves, on top of the grid and the stacked copies.",
      "annotation_name": "Octave",
      "activedialcolor": [
       0.0,

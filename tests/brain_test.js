@@ -12,16 +12,35 @@ const pitches = r => r.brain.state().steps.map(s => s.map(n => n.p).sort((a, b) 
   ok(eq(b.chord(61, 0), [60, 64, 67]), 'a key outside the scale (C#) snaps down to C');
   b.p('key', 2); b.p('scale', 1);
   ok(eq(b.chord(62, 0), [62, 65, 69]) && eq(b.chord(64, 0), [64, 67, 70]), 'D minor scale: i = D F A, ii dim = E G Bb');
-  b.p('key', 0); b.p('scale', 0); b.p('voices', 4);
-  ok(eq(b.chord(60, 0), [60, 64, 67, 71]), 'Voices 4 = seventh chord (C E G B)');
-  b.p('voices', 5);
+  b.p('key', 0); b.p('scale', 0); b.toggle(6);
+  ok(eq(b.chord(60, 0), [60, 64, 67, 71]), 'grid 1 3 5 7 = seventh chord (C E G B)');
+  b.toggle(8);
   ok(eq(b.chord(60, 0), [60, 64, 67, 71, 74]) && eq(b.chord(60, 1), [64, 67, 71, 74, 84]), 'ninth chord; its first inversion puts the root above the ninth');
-  b.p('voices', 3); b.p('interval', 2);
-  ok(eq(b.chord(60, 0), [60, 65, 71]), 'Interval 4th = quartal chord (C F B)');
-  b.p('interval', 1); b.p('octave', 1);
+  b.resetchord(); b.p('octave', 1);
   ok(eq(b.chord(60, 0), [72, 76, 79]), 'Octave +1');
   b.p('scale', 10);
   ok(eq(b.chord(60, 0), [72, 77, 82]), 'five-note scale (minor pentatonic): every other scale note = C F Bb'); }
+
+{ const r = rig(DIST); const b = r.brain;       // Voices / Interval stack on top of the grid
+  const grid = () => JSON.stringify(r.brain.state().mask);
+  const g0 = grid();
+  b.p('voices', 2); b.p('interval', 4);
+  ok(eq(b.chord(60, 0), [60, 64, 67, 71, 74]) && grid() === g0, 'Voices 2, Interval 4: C triad + the same shape a fifth up (G B D) = C E G B D; the grid is untouched');
+  b.p('interval', 2); ok(eq(b.chord(60, 0), [60, 64, 67, 71]), 'Interval 2: triad + triad a third up; shared notes count once (C E G B)');
+  b.p('voices', 3); b.p('interval', 7); ok(eq(b.chord(60, 0), [60, 64, 67, 72, 76, 79, 84, 88, 91]), 'Voices 3, Interval 7: the triad in three octaves');
+  b.p('voices', 1); ok(eq(b.chord(60, 0), [60, 64, 67]), 'Voices 1: just the grid, whatever Interval says');
+  b.toggle(2); b.toggle(4); b.p('voices', 3); b.p('interval', 3);       // grid = root only
+  ok(eq(b.chord(60, 0), [60, 65, 71]), 'grid = root only, Voices 3, Interval 3: quartal chord (C F B)');
+  b.p('scale', 14); b.p('interval', 7); ok(eq(b.chord(60, 0), [60, 67, 74]), 'Chromatic scale: Interval counts semitones (0, 7, 14)');
+  b.resetchord(); b.p('voices', 2); b.p('interval', 6); ok(eq(b.chord(60, 0), [60, 62, 64, 66, 68, 70]), 'Chromatic: grid cells 0 2 4 semitones + a copy a tritone up');
+  const lastOf = n => r.out.filter(m => m[0] === 8 && m[1] === n).pop();
+  ok(eq(lastOf('semis').slice(2, 9), [0, 1, 2, 3, 4, 5, 6]), 'Chromatic: the semitone labels are 0, 1, 2, ...');
+  ok(eq(lastOf('ghost').slice(2), [0,0,0,0,0,0,1, 0,1,0,1,0,0,0, 0,0,0,0,0,0,0]), 'the display is told which cells the stacked copy lands on (6, 8, 10)');
+  b.p('scale', 0); ok(eq(lastOf('semis').slice(2, 10), [0, 2, 4, 5, 7, 9, 11, 12]), 'Major: semitone labels 0 2 4 5 7 9 11 12');
+  b.p('key', 2); b.p('scale', 1); ok(eq(lastOf('semis').slice(2, 9), [0, 2, 3, 5, 7, 8, 10]), 'D minor: semitone labels counted from the key note (0 2 3 5 7 8 10)');
+  b.labelmode(1); ok(lastOf('mask')[2] === 1 && b.getvalueof()[1] === 1, 'SEMI switch: sent to the display and saved');
+  b.p('voices', 6); b.p('interval', 1); for (let d = 0; d < 21; d++) if (!r.brain.state().mask[d]) b.toggle(d);
+  ok(b.chord(60, 0).length <= 24, 'a chord is capped at 24 notes'); }
 
 { const r = rig(DIST); const b = r.brain; b.p('strum', 0);
   b.note(60, 100);
@@ -108,18 +127,18 @@ const pitches = r => r.brain.state().steps.map(s => s.map(n => n.p).sort((a, b) 
   b.p('retrig', 0); r.out.length = 0; b.note(67, 100); ok(!r.out.some(m => m[0] === 4), 'Retrigger off: it does not'); }
 
 { const r = rig(DIST); const b = r.brain;       // chord builder + saving
-  b.toggle(6); ok(eq(b.chord(60, 0), [60, 64, 67, 71]) && r.brain.state().custom === 1, 'chord builder: clicking cell 7 adds the seventh');
+  b.toggle(6); ok(eq(b.chord(60, 0), [60, 64, 67, 71]), 'chord builder: clicking cell 7 adds the seventh');
   b.toggle(0); b.toggle(2); b.toggle(4); b.toggle(6); ok(degs(r).length === 1, 'the last note cannot be removed');
   b.resetchord(); b.toggle(3); b.toggle(2);        // sus4: 1 4 5
   ok(eq(b.chord(60, 0), [60, 65, 67]), 'sus4 by hand: C F G');
   const saved = b.getvalueof(); ok(r.tasks.length === 1, 'a chord edit asks Live to save (once, shortly after)');
-  // a saved set opens: in either order (knobs first or saved chord first) the hand-edited chord survives
-  const r2 = rig(DIST); r2.brain.setvalueof(...saved); r2.brain.p('voices', 3); r2.brain.p('interval', 1);
-  ok(eq(r2.brain.chord(60, 0), [60, 65, 67]), 'reload, saved chord then knobs: sus4 kept');
-  const r3 = rig(DIST); r3.brain.p('voices', 3); r3.brain.p('interval', 1); r3.brain.setvalueof(...saved);
-  ok(eq(r3.brain.chord(60, 0), [60, 65, 67]), 'reload, knobs then saved chord: sus4 kept');
-  r3.brain.p('voices', 4); ok(eq(r3.brain.chord(60, 0), [60, 64, 67, 71]) && r3.brain.state().custom === 0, 'turning Voices afterwards rebuilds the chord');
-  const r4 = rig(DIST); r4.brain.p('voices', 5); r4.brain.setvalueof(...r4.brain.getvalueof()); ok(r4.brain.chord(60, 0).length === 5, 'a chord made with the knobs reloads from the knobs'); }
+  // a saved set opens: whichever comes first (the knobs or the saved grid), the grid survives
+  const r2 = rig(DIST); r2.brain.setvalueof(...saved); r2.brain.p('voices', 2); r2.brain.p('interval', 7);
+  ok(eq(r2.brain.chord(60, 0), [60, 65, 67, 72, 77, 79]), 'reload, saved grid then knobs: sus4, stacked an octave up');
+  const r3 = rig(DIST); r3.brain.p('voices', 2); r3.brain.p('interval', 7); r3.brain.setvalueof(...saved);
+  ok(eq(r3.brain.chord(60, 0), [60, 65, 67, 72, 77, 79]), 'reload, knobs then saved grid: the same');
+  r3.brain.p('voices', 4); ok(eq(JSON.stringify(r3.brain.state().mask), JSON.stringify(r.brain.state().mask)), 'turning Voices never changes the grid');
+  const r4 = rig(DIST); r4.brain.setvalueof(1, 1, 3, 1, ...r.brain.state().mask); ok(eq(r4.brain.chord(60, 0), [60, 65, 67]), 'a hand-edited chord saved by v0.1 still loads'); }
 function degs(r) { return r.brain.state().mask.filter(Boolean); }
 
 { const r = rig(DIST); const b = r.brain;       // limits

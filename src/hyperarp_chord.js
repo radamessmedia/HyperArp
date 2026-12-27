@@ -1,12 +1,18 @@
 // HyperArp chord builder: which scale steps above the root are in the chord.
 //
-//   21 cells = scale steps 1-21 (1 = the root, 3 = a third, 8 = the octave, ...). Bottom row 1-7, then 8-14, 15-21.
+//   21 cells = scale steps above the key you play. Bottom row first, then the two rows above it.
 //   click a cell          put that note in the chord / take it out
-//   double-click          back to the chord the Voices and Interval knobs make
-// The line at the bottom spells the chord on the key note.
+//   INT / SEMI (top right) how the cells are labelled:
+//                           INT  = intervals: 1 = the root, 3 = a third, 8 = the octave
+//                           SEMI = semitones above the root, starting at 0 (in the Chromatic scale: 0, 1, 2, ...;
+//                                  in other scales the distances as they are on the key note: Major = 0 2 4 5 7 ...)
+//   double-click empty space   back to a plain triad
+// Faint cells are the notes added by the Voices / Interval knobs (copies of your chord, shifted). They are not
+// yours to click off: they follow the knobs. The line at the bottom spells the whole chord on the key note.
 //
-// in:  mask <custom> <21 x 0/1>     names <note names...>     stack <voices> <interval>
-// out: toggle <cell 0-20>           resetchord
+// in:  mask <label mode> <21 x 0/1>   ghost <21 x 0/1>   semis <21 numbers>   names <note names...>
+//      stack <voices> <interval> <notes in the chord>
+// out: toggle <cell 0-20>     resetchord     labelmode <0/1>
 
 mgraphics.init();
 mgraphics.relative_coords = 0;
@@ -16,8 +22,8 @@ inlets = 1;
 outlets = 1;
 
 var COLS = 7, ROWS = 3;
-var mask = [], custom = 0, names = [], voices = 3, interval = 1;
-for (var m = 0; m < COLS * ROWS; m++) mask.push(m === 0 || m === 2 || m === 4 ? 1 : 0);
+var mask = [], ghost = [], semis = [], names = [], voices = 1, interval = 2, total = 3, labelMode = 0;
+for (var m = 0; m < COLS * ROWS; m++) { mask.push(m === 0 || m === 2 || m === 4 ? 1 : 0); ghost.push(0); semis.push(m); }
 var hover = -1;
 
 // ---- colours (lilac blue branding, as Simplest). Edit freely.
@@ -30,15 +36,18 @@ var C_TXT_ON = [0.08, 0.08, 0.10, 1];
 var C_TEXT   = [0.80, 0.82, 1.00, 0.85];
 var C_BTN    = [0.24, 0.25, 0.35, 1];
 var C_BTN_TXT = [0.88, 0.90, 1.00, 1];
-var C_CUSTOM = [1.00, 0.85, 0.45, 0.9];    // "Custom" tag: the same yellow as Simplest's hand-set notes
+var C_GHOST  = [0.30, 0.32, 0.58, 1];      // a note added by the Voices / Interval knobs
+var C_TXT_GH = [0.88, 0.90, 1.00, 0.9];
 
 function rgba(c) { mgraphics.set_source_rgba(c[0], c[1], c[2], c[3]); }
 
 function anything() {
 	var a = arrayfromargs(arguments);
-	if (messagename === "mask") { custom = a[0] ? 1 : 0; mask = a.slice(1); }
+	if (messagename === "mask") { labelMode = a[0] ? 1 : 0; mask = a.slice(1); }
+	else if (messagename === "ghost") { ghost = a; }
+	else if (messagename === "semis") { semis = a; }
 	else if (messagename === "names") { names = a; }
-	else if (messagename === "stack") { voices = a[0]; interval = a[1]; }
+	else if (messagename === "stack") { voices = a[0]; interval = a[1]; total = a[2]; }
 	mgraphics.redraw();
 }
 
@@ -54,12 +63,9 @@ function cellAt(x, y, w) {
 	}
 	return -1;
 }
-// what the Voices / Interval knobs make, in words
-function chordName() {
-	if (custom) return "Custom";
-	if (interval === 1) return ["Note", "Third", "Triad", "7th", "9th", "11th"][Math.max(0, Math.min(5, voices - 1))];
-	return voices + " x " + ["2nds", "3rds", "4ths", "5ths"][Math.max(0, Math.min(3, interval))];
-}
+// INT / SEMI switch (top right), same look as the tag
+function modeRect(w) { return [w - 34, 0, 34, 14]; }
+function inRect(x, y, r) { return x >= r[0] && x <= r[0] + r[2] && y >= r[1] && y <= r[1] + r[3]; }
 
 function paint() {
 	var w = mgraphics.size[0], h = mgraphics.size[1];
@@ -69,12 +75,12 @@ function paint() {
 	mgraphics.select_font_face("Arial Bold");
 	mgraphics.set_font_size(9);
 	for (var d = 0; d < COLS * ROWS; d++) {
-		var r = cellRect(d, w), on = mask[d];
-		rgba(on ? C_ON : (d === hover ? C_OFF_H : C_OFF));
+		var r = cellRect(d, w), on = mask[d], gh = !on && ghost[d];
+		rgba(on ? C_ON : (gh ? C_GHOST : (d === hover ? C_OFF_H : C_OFF)));
 		mgraphics.rectangle_rounded(r[0], r[1], r[2], r[3], 3, 3);
 		mgraphics.fill();
-		rgba(on ? C_TXT_ON : C_TXT);
-		var t = String(d + 1), tw = mgraphics.text_measure(t)[0];
+		rgba(on ? C_TXT_ON : (gh ? C_TXT_GH : C_TXT));
+		var t = String(labelMode ? semis[d] : d + 1), tw = mgraphics.text_measure(t)[0];
 		mgraphics.move_to(Math.round(r[0] + (r[2] - tw) / 2), Math.round(r[1] + (r[3] + 9 * 0.7) / 2));
 		mgraphics.show_text(t);
 	}
@@ -96,23 +102,36 @@ function paint() {
 	var tg = "CHORD", tgw = mgraphics.text_measure(tg)[0];
 	mgraphics.move_to(Math.round((40 - tgw) / 2), Math.round((14 + 9 * 0.7) / 2));
 	mgraphics.show_text(tg);
-	mgraphics.select_font_face("Arial");
-	mgraphics.set_font_size(8.5);
-	rgba(custom ? C_CUSTOM : C_TEXT);
-	var cn = chordName();
-	mgraphics.move_to(w - mgraphics.text_measure(cn)[0] - 4, 10.5);
-	mgraphics.show_text(cn);
+	// how many copies are stacked (only when the knobs add something)
+	if (voices > 1) {
+		mgraphics.select_font_face("Arial");
+		mgraphics.set_font_size(8.5);
+		rgba(C_TEXT);
+		mgraphics.move_to(45, 10.5);
+		mgraphics.show_text("x" + voices + "  +" + interval);
+	}
+	// INT / SEMI switch
+	var mr = modeRect(w), ml = labelMode ? "SEMI" : "INT";
+	rgba(C_BTN);
+	mgraphics.rectangle(mr[0], mr[1], mr[2], mr[3]);
+	mgraphics.fill();
+	mgraphics.select_font_face("Arial Bold");
+	mgraphics.set_font_size(9);
+	rgba(C_BTN_TXT);
+	mgraphics.move_to(Math.round(mr[0] + (mr[2] - mgraphics.text_measure(ml)[0]) / 2), Math.round((14 + 9 * 0.7) / 2));
+	mgraphics.show_text(ml);
 }
 
 // Only "onclick" toggles (Max calls it for every press, the second press of a double-click included);
-// "ondblclick" on empty space resets the chord.
+// "ondblclick" on empty space resets the chord to a triad.
 function onclick(x, y) {
+	if (inRect(x, y, modeRect(mgraphics.size[0]))) { labelMode = labelMode ? 0 : 1; outlet(0, "labelmode", labelMode); mgraphics.redraw(); return; }
 	var d = cellAt(x, y, mgraphics.size[0]);
 	if (d >= 0) outlet(0, "toggle", d);
 }
 onclick.local = 1;
 function ondblclick(x, y) {
-	if (cellAt(x, y, mgraphics.size[0]) < 0) outlet(0, "resetchord");
+	if (cellAt(x, y, mgraphics.size[0]) < 0 && !inRect(x, y, modeRect(mgraphics.size[0]))) outlet(0, "resetchord");
 }
 ondblclick.local = 1;
 function onidle(x, y) {
