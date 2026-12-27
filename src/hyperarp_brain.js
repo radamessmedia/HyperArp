@@ -5,7 +5,7 @@
 // For every step the table ([coll]) holds:  pitch velocity delay-ms length-ms  (x number of notes).
 // Everything here can be edited: the scales, the styles and the curves are plain tables and functions.
 
-var VERSION = "0.2";
+var VERSION = "0.3";
 post("HyperArp brain", VERSION, "loaded\n");
 
 inlets = 1;
@@ -52,7 +52,7 @@ var S = {
 	style: 0, key: 0, scale: 0,
 	rate: 6, ratefree: 125, sync: 1, gate: 50, swing: 0,
 	invs: 2, start: 0, repeat: 1,
-	voices: 1, interval: 2, octave: 0,
+	seqsteps: 1, interval: 2, octave: 0,
 	strum: 20, strumcurve: 0, strumdir: 0, human: 0,
 	vlow: 100, vhigh: 100, vcurve: 0, vrandom: 0,
 	sstart: 100, send: 100, scurve: 0, scycle: 0,
@@ -60,6 +60,9 @@ var S = {
 };
 var mask = [];                   // the chord builder's grid: mask[d] = 1: scale step d (0 = the root) is in the chord
 var labelMode = 0;               // what the grid's cells are labelled with: 0 = intervals (1 = the root), 1 = semitones (0 = the root)
+var CHROMATIC = 14;              // the Chromatic scale's place in SCALES: choosing it switches the labels to semitones
+var modeBefore = 0;              // the label mode to go back to when another scale is chosen
+var loadedInChromatic = false;   // a set saved in Chromatic was just loaded and the Scale menu has not caught up yet
 var tempo = 120, playing = 0;
 var phys = {};                   // keys physically down: pitch -> velocity
 var physCount = 0;
@@ -73,28 +76,18 @@ var rnd = Math.random;           // (tests replace this)
 resetMask();
 
 // ---------------------------------------------------------------- chord builder
-// The grid is the chord. The knobs under it stack on top of the grid, they never change it:
-//   Voices   = how many copies of the grid's chord are layered (1 = just the grid)
-//   Interval = how far each copy is shifted from the one before, in scale steps (= semitones in the Chromatic scale)
-//   Octave   = shifts the whole thing by octaves
+// The grid is the chord. The three knobs under it do not change the chord: they turn the finished arpeggio into a
+// longer sequence by playing it again, shifted (see "sequence" in compile):
+//   Steps    = how many times the arpeggio is played (1 = once, as it is)
+//   Interval = how far each of those is shifted from the one before, in scale steps (= semitones in the Chromatic scale)
+//   Octave   = then the whole thing is played again that many octaves up (or down)
 function resetMask() {           // a plain triad: scale steps 1, 3, 5
 	mask = [];
 	for (var d = 0; d < NDEG; d++) mask.push(d === 0 || d === 2 || d === 4 ? 1 : 0);
 }
-function gridDegrees() {
+function degrees() {
 	var out = [];
 	for (var d = 0; d < NDEG; d++) if (mask[d]) out.push(d);
-	return out;
-}
-// the scale steps of the whole chord: the grid, plus its shifted copies (Voices, Interval)
-function degrees() {
-	var g = gridDegrees(), out = [];
-	for (var v = 0; v < S.voices; v++)
-		for (var i = 0; i < g.length; i++) {
-			var d = g[i] + v * S.interval;
-			if (out.indexOf(d) < 0 && out.length < MAXNOTES) out.push(d);
-		}
-	out.sort(numSort);
 	return out;
 }
 // click on a cell of the chord builder (d = 0-20)
@@ -102,14 +95,14 @@ function toggle(d) {
 	d = Math.round(d);
 	if (d < 0 || d >= NDEG) return;
 	mask[d] = mask[d] ? 0 : 1;
-	if (!gridDegrees().length) mask[d] = 1;  // a chord needs at least one note
+	if (!degrees().length) mask[d] = 1;      // a chord needs at least one note
 	saveSoon();
 	refresh(false);
 }
 // double-click on the chord builder: back to a plain triad
 function resetchord() { resetMask(); saveSoon(); refresh(false); }
 // the INT / SEMI switch on the chord builder: how the cells are labelled
-function labelmode(v) { labelMode = v ? 1 : 0; saveSoon(); views(latched.length > 0); }
+function labelmode(v) { labelMode = v ? 1 : 0; modeBefore = S.scale === CHROMATIC ? modeBefore : labelMode; saveSoon(); views(latched.length > 0); }
 
 // ---------------------------------------------------------------- scale maths
 function scale() { return SCALES[Math.max(0, Math.min(SCALES.length - 1, S.scale))]; }
@@ -126,7 +119,7 @@ function degToPitch(d) {
 // the chord on a root, in a given inversion: pitches, low to high
 function chord(rootPitch, inv) {
 	var base = pitchToDeg(rootPitch), degs = degrees(), ps = [], i;
-	for (i = 0; i < degs.length; i++) ps.push(degToPitch(base + degs[i]) + 12 * S.octave);
+	for (i = 0; i < degs.length; i++) ps.push(degToPitch(base + degs[i]));
 	ps.sort(numSort);
 	var k, guard;
 	for (k = 0; k < inv; k++) {              // up: the lowest note jumps above the highest
@@ -146,6 +139,15 @@ function chord(rootPitch, inv) {
 	return out;
 }
 function numSort(a, b) { return a - b; }
+// a chord moved by k scale steps and oct octaves (notes that leave the MIDI range are dropped)
+function shifted(notes, k, oct) {
+	var out = [];
+	for (var i = 0; i < notes.length; i++) {
+		var q = (k ? degToPitch(pitchToDeg(notes[i]) + k) : notes[i]) + 12 * oct;
+		if (q >= 0 && q <= 127 && out.indexOf(q) < 0) out.push(q);
+	}
+	return out;
+}
 
 // ---------------------------------------------------------------- styles (the order the chords are played in)
 function upDown(L) { var o = L.slice(); for (var i = L.length - 2; i >= 1; i--) o.push(L[i]); return o; }
@@ -223,6 +225,16 @@ function compile(roots) {
 	var seq = ordered(items, S.style), out = [];
 	for (i = 0; i < seq.length && out.length < MAXSTEPS; i++)
 		for (k = 0; k < S.repeat && out.length < MAXSTEPS; k++) out.push(seq[i]);
+	// sequence: the arpeggio so far is played Steps times, each time Interval further up; then all of that again
+	// for every octave of the Octave knob (negative = downwards)
+	if (S.seqsteps > 1 || S.octave !== 0) {
+		var arp = out, od = S.octave < 0 ? -1 : 1, o, sq;
+		out = [];
+		for (o = 0; o <= Math.abs(S.octave); o++)
+			for (sq = 0; sq < S.seqsteps; sq++)
+				for (i = 0; i < arp.length && out.length < MAXSTEPS; i++)
+					out.push({ notes: shifted(arp[i].notes, sq * S.interval, o * od), vel: arp[i].vel });
+	}
 	var M = out.length, cyc = CYCLES[S.scycle] || M, res = [];
 	for (i = 0; i < M; i++) {
 		var ns = out[i].notes, n = ns.length, st = [];
@@ -299,19 +311,14 @@ function views(active) {
 			pat.push(i, steps[i][k].p, steps[i][k].v, Math.round(steps[i][k].d / sm * 1000) / 1000, Math.round(steps[i][k].len / sm * 1000) / 1000);
 	outlet(6, pat);
 	outlet(6, "info", KEYS[S.key], S.scale, steps.length);
-	// chord builder: the grid, the cells the stacked copies land on, the cell labels in semitones, the chord spelled out
+	// chord builder: the grid, the cell labels in semitones, the chord spelled out
 	var degs = degrees(), names = ["names"], base = pitchToDeg(60 + S.key), root = degToPitch(base);
-	var ghost = ["ghost"], semis = ["semis"];
-	for (var c = 0; c < NDEG; c++) {
-		ghost.push(!mask[c] && degs.indexOf(c) >= 0 ? 1 : 0);
-		semis.push(degToPitch(base + c) - root);
-	}
+	var semis = ["semis"];
+	for (var c = 0; c < NDEG; c++) semis.push(degToPitch(base + c) - root);
 	for (var d = 0; d < degs.length; d++) names.push(KEYS[((degToPitch(base + degs[d]) % 12) + 12) % 12]);
 	outlet(8, ["mask", labelMode].concat(mask));
-	outlet(8, ghost);
 	outlet(8, semis);
 	outlet(8, names);
-	outlet(8, "stack", S.voices, S.interval, degs.length);
 	var nv = Math.max(1, degs.length);
 	outlet(9, "strum", S.strum, S.strumcurve, S.strumdir, S.human, nv);
 	outlet(10, "vel", S.vlow, S.vhigh, S.vcurve, S.vrandom, nv);
@@ -327,6 +334,13 @@ function p(name, v) {
 	if (isNaN(v)) return;
 	if (name === "rate") v = Math.max(0, Math.min(RATES.length - 1, Math.round(v)));
 	if (S[name] === v) return;
+	if (name === "scale") {                              // Chromatic: label the grid in semitones (0 = the root);
+		if (v === CHROMATIC) {                           // any other scale: back to what it was
+			if (!loadedInChromatic) { modeBefore = labelMode; labelMode = 1; }   // (a loaded set already holds both)
+			loadedInChromatic = false;
+		}
+		else if (S.scale === CHROMATIC) labelMode = modeBefore;
+	}
 	S[name] = v;
 	if (name === "sync") {                               // show the knob that is in use
 		outlet(7, "script", "hide", v ? "RateFree" : "RateSync");
@@ -383,13 +397,13 @@ function saveSoon() {
 	saveTask.cancel();
 	saveTask.schedule(250);
 }
-function getvalueof() { return [2, labelMode].concat(mask); }
+function getvalueof() { return [2, labelMode].concat(mask, [modeBefore, S.scale === CHROMATIC ? 1 : 0]); }
 function setvalueof() {
 	var a = arrayfromargs(arguments), off;
-	if (a[0] === 2 && a.length >= 2 + NDEG) { labelMode = a[1] ? 1 : 0; off = 2; }
+	if (a[0] === 2 && a.length >= 2 + NDEG) { labelMode = a[1] ? 1 : 0; modeBefore = a[2 + NDEG] ? 1 : 0; loadedInChromatic = !!a[3 + NDEG] && S.scale !== CHROMATIC; off = 2; }
 	else if (a[0] === 1 && a[1] && a.length >= 4 + NDEG) off = 4;      // v0.1: a hand-edited chord
 	else return;
 	for (var d = 0; d < NDEG; d++) mask[d] = a[off + d] ? 1 : 0;
-	if (!gridDegrees().length) mask[0] = 1;
+	if (!degrees().length) mask[0] = 1;
 	refresh(false);
 }

@@ -129,7 +129,7 @@ DEVICE_W = 980.0
 # Layout (presentation coordinates [x, y, w, h] on the 169 px tall device). The modules tile the device edge
 # to edge with no gaps or lines, on the same grid as Simplest:
 #   PATTERN view 0-378 x 0-102; under it Style / Key / Scale 0-94, ARP knobs 94-236, INVERSION knobs 236-378 |
-#   CHORD builder 378-530 | STRUM 530-702 (top) / VOICE velocity 530-702 (bottom) | STEP velocity 702-922 | OUT 922-980
+#   CHORD builder 378-530 (sequence knobs Steps / Interval / Octave under it) | STRUM 530-702 (top) / VOICE velocity 530-702 (bottom) | STEP velocity 702-922 | OUT 922-980
 #
 VIEW = [0, 0, 378, 102]
 ROW_Y = 102                      # top of the bottom strip
@@ -183,11 +183,12 @@ INFO = {
     "Inversions": "How many inversions the pattern climbs through after the starting one. 0 = the chord in one position only.",
     "Start Inversion": "The inversion the pattern starts from. Negative = downwards (the top note drops below the others).",
     "Repeats": "How many times each chord is played before the pattern moves on.",
-    "Voices": "Stacks copies of the chord in the grid on top of it. 1 = just the grid. Each copy is shifted by the "
-              "Interval knob from the one before. The grid itself is never changed.",
-    "Voice Interval": "How far each stacked copy (Voices) is shifted, in scale steps: semitones in the Chromatic scale, "
-                      "notes of the scale otherwise (2 = a third up, 4 = a fifth up, 7 = an octave in a 7-note scale).",
-    "Octave": "Moves the whole chord up or down by octaves, on top of the grid and the stacked copies.",
+    "Steps": "Turns the arpeggio into a longer sequence: it is played this many times, each time shifted by the "
+             "Interval knob from the time before. 1 = once, as it is. The chord in the grid is not changed.",
+    "Step Interval": "How far each repeat of the arpeggio (Steps) is shifted, in scale steps: semitones in the Chromatic "
+                     "scale, notes of the scale otherwise (2 = a third up, 7 = an octave in a 7-note scale). 0 = no shift.",
+    "Octave": "After that, the whole sequence is played again this many octaves up, one octave at a time "
+              "(negative = down). 0 = no extra octaves.",
     "Strum Amount": "How much of the step the strum takes: 0% = all notes together, 100% = the last note lands on the next step.",
     "Strum Curve": "The strum's timing. 0 = even. Positive = slow start, then faster. Negative = fast start, then slower.",
     "Strum Direction": "Up = lowest note first, Down = highest first, Alt = up on one step and down on the next, Random.",
@@ -213,9 +214,9 @@ JSUI_INFO = {
                         "shows what the key note alone would play."),
     "chord": ("Chord Builder", "The cells are scale steps above the key you play. Click a cell to add or remove that note. "
                                "INT / SEMI (top right) switches the labels: INT = intervals (1 = the root, 3 = a third), "
-                               "SEMI = semitones above the root, starting at 0. Faint cells are notes added by the Voices "
-                               "and Interval knobs, which stack on top of the grid. Double-click empty space: back to a "
-                               "triad. The bottom line spells the whole chord on the key note."),
+                               "SEMI = semitones above the root, starting at 0 (chosen by itself in the Chromatic scale). "
+                               "Double-click empty space: back to a triad. The bottom line spells the chord on the key "
+                               "note. The knobs below repeat the finished arpeggio, shifted; they do not change the chord."),
     "strum": ("Strum", "When each note of the chord is hit within a step. Drag left/right: Amount. Drag up/down: Curve "
                        "(double-click = even)."),
     "vvel": ("Voice Velocity", "Velocity across the notes of a chord, lowest note on the left. Drag up/down in the left half: "
@@ -274,7 +275,7 @@ def build_device():
     # ---- background tiles (they never overlap each other; the displays draw their own backgrounds)
     for rect, color in (([0, ROW_Y, INV_X, 169 - ROW_Y], PANEL_BG),            # Style / Key / Scale + arp knobs
                         ([INV_X, ROW_Y, 378 - INV_X, 169 - ROW_Y], GRAIN_BG),  # inversion knobs: darker shade
-                        ([378, ROW_Y, 152, 169 - ROW_Y], PANEL_BG),            # chord knobs
+                        ([378, ROW_Y, 152, 169 - ROW_Y], PANEL_BG),            # sequence knobs
                         ([616, 0, 86, 84], GRAIN_BG),                          # strum knobs
                         ([616, 84, 86, 85], GRAIN_BG),                         # voice velocity knobs
                         ([702, ROW_Y, 220, 169 - ROW_Y], PANEL_BG),            # step velocity knobs
@@ -392,10 +393,10 @@ def build_device():
             ("start", knob(col(4), "Start", "Start Inversion", "Start", ptype=1, mn=-4, mx=4, unit=0, initial=0)),
             ("repeat", knob(col(5), "Repeat", "Repeats", "Repeat", ptype=1, mn=1, mx=8, unit=0, initial=1))]
 
-    # ---- chord builder knobs
+    # ---- sequence knobs (under the chord builder): they repeat the finished arpeggio, shifted
     cx = spread([44, 44, 44])
-    ctl += [("voices", knob(cx[0], "Voices", "Voices", "Voices", ptype=1, mn=1, mx=6, unit=0, initial=1)),
-            ("interval", knob(cx[1], "Interval", "Voice Interval", "Interval", ptype=1, mn=1, mx=12, unit=9, units="+%d", initial=2)),
+    ctl += [("seqsteps", knob(cx[0], "Steps", "Steps", "Steps", ptype=1, mn=1, mx=8, unit=0, initial=1)),
+            ("interval", knob(cx[1], "Interval", "Step Interval", "Interval", ptype=1, mn=0, mx=12, unit=9, units="+%d", initial=2)),
             ("octave", knob(cx[2], "Octave", "Octave", "Octave", ptype=1, mn=-3, mx=3, unit=0, initial=0))]
 
     # ---- strum knobs (right half of the module; the display on the left shows the values)

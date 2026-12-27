@@ -16,31 +16,40 @@ const pitches = r => r.brain.state().steps.map(s => s.map(n => n.p).sort((a, b) 
   ok(eq(b.chord(60, 0), [60, 64, 67, 71]), 'grid 1 3 5 7 = seventh chord (C E G B)');
   b.toggle(8);
   ok(eq(b.chord(60, 0), [60, 64, 67, 71, 74]) && eq(b.chord(60, 1), [64, 67, 71, 74, 84]), 'ninth chord; its first inversion puts the root above the ninth');
-  b.resetchord(); b.p('octave', 1);
-  ok(eq(b.chord(60, 0), [72, 76, 79]), 'Octave +1');
-  b.p('scale', 10);
-  ok(eq(b.chord(60, 0), [72, 77, 82]), 'five-note scale (minor pentatonic): every other scale note = C F Bb'); }
+  b.resetchord(); b.p('scale', 10);
+  ok(eq(b.chord(60, 0), [60, 65, 70]), 'five-note scale (minor pentatonic): every other scale note = C F Bb'); }
 
-{ const r = rig(DIST); const b = r.brain;       // Voices / Interval stack on top of the grid
-  const grid = () => JSON.stringify(r.brain.state().mask);
-  const g0 = grid();
-  b.p('voices', 2); b.p('interval', 4);
-  ok(eq(b.chord(60, 0), [60, 64, 67, 71, 74]) && grid() === g0, 'Voices 2, Interval 4: C triad + the same shape a fifth up (G B D) = C E G B D; the grid is untouched');
-  b.p('interval', 2); ok(eq(b.chord(60, 0), [60, 64, 67, 71]), 'Interval 2: triad + triad a third up; shared notes count once (C E G B)');
-  b.p('voices', 3); b.p('interval', 7); ok(eq(b.chord(60, 0), [60, 64, 67, 72, 76, 79, 84, 88, 91]), 'Voices 3, Interval 7: the triad in three octaves');
-  b.p('voices', 1); ok(eq(b.chord(60, 0), [60, 64, 67]), 'Voices 1: just the grid, whatever Interval says');
-  b.toggle(2); b.toggle(4); b.p('voices', 3); b.p('interval', 3);       // grid = root only
-  ok(eq(b.chord(60, 0), [60, 65, 71]), 'grid = root only, Voices 3, Interval 3: quartal chord (C F B)');
-  b.p('scale', 14); b.p('interval', 7); ok(eq(b.chord(60, 0), [60, 67, 74]), 'Chromatic scale: Interval counts semitones (0, 7, 14)');
-  b.resetchord(); b.p('voices', 2); b.p('interval', 6); ok(eq(b.chord(60, 0), [60, 62, 64, 66, 68, 70]), 'Chromatic: grid cells 0 2 4 semitones + a copy a tritone up');
+{ const r = rig(DIST); const b = r.brain; b.p('strum', 0); b.p('invs', 1);      // Steps / Interval / Octave: a sequence made of the arpeggio
+  const grid = () => JSON.stringify(r.brain.state().mask), g0 = grid();
+  b.note(60, 100);
+  ok(eq(pitches(r), [[60, 64, 67], [64, 67, 72]]), 'the arpeggio on its own: C, C first inversion');
+  b.p('seqsteps', 3); b.p('interval', 1);
+  ok(eq(pitches(r), [[60, 64, 67], [64, 67, 72], [62, 65, 69], [65, 69, 74], [64, 67, 71], [67, 71, 76]]) && grid() === g0, 'Steps 3, Interval 1: the arpeggio three times, one scale step higher each time (C, Dm, Em: it stays in the scale); the grid is untouched');
+  b.p('interval', 0); ok(eq(pitches(r).map(c => c[0]), [60, 64, 60, 64, 60, 64]), 'Interval 0: plain repeats');
+  b.p('interval', 2); b.p('seqsteps', 1); ok(pitches(r).length === 2, 'Steps 1: once, whatever Interval says');
+  b.p('octave', 2); ok(eq(pitches(r).map(c => c[0]), [60, 64, 72, 76, 84, 88]), 'Octave 2: then again one and two octaves up');
+  b.p('octave', -1); ok(eq(pitches(r).map(c => c[0]), [60, 64, 48, 52]), 'Octave -1: then again an octave down');
+  b.p('seqsteps', 2); b.p('interval', 4); b.p('octave', 1);
+  ok(eq(pitches(r).map(c => c[0]), [60, 64, 67, 71, 72, 76, 79, 83]), 'Steps 2, Interval 4, Octave 1: (arp, arp a fifth up), then both an octave up');
+  b.p('style', b.ST.DOWN); ok(eq(pitches(r).map(c => c[0]), [64, 60, 71, 67, 76, 72, 83, 79]), 'the style shapes the arpeggio; the sequence still climbs');
+  b.p('style', 0); b.p('octave', 0); b.p('scale', 14); b.p('interval', 7);
+  ok(eq(pitches(r), [[60, 62, 64], [62, 64, 72], [67, 69, 71], [69, 71, 79]]), 'Chromatic: Interval counts semitones (+7)');
+  b.p('octave', 3); b.p('seqsteps', 8); b.p('interval', 12); ok(r.brain.state().steps.every(s => s.every(n => n.p <= 127)) && r.brain.state().steps.some(s => s.length === 0), 'notes pushed past 127 are dropped, not wrapped (those steps are silent)'); }
+
+{ const r = rig(DIST); const b = r.brain;       // grid labels
   const lastOf = n => r.out.filter(m => m[0] === 8 && m[1] === n).pop();
-  ok(eq(lastOf('semis').slice(2, 9), [0, 1, 2, 3, 4, 5, 6]), 'Chromatic: the semitone labels are 0, 1, 2, ...');
-  ok(eq(lastOf('ghost').slice(2), [0,0,0,0,0,0,1, 0,1,0,1,0,0,0, 0,0,0,0,0,0,0]), 'the display is told which cells the stacked copy lands on (6, 8, 10)');
-  b.p('scale', 0); ok(eq(lastOf('semis').slice(2, 10), [0, 2, 4, 5, 7, 9, 11, 12]), 'Major: semitone labels 0 2 4 5 7 9 11 12');
+  b.init(); ok(lastOf('mask')[2] === 0 && eq(lastOf('semis').slice(2, 10), [0, 2, 4, 5, 7, 9, 11, 12]), 'Major: INT labels by default; the semitone labels would be 0 2 4 5 7 9 11 12');
+  b.p('scale', 14); ok(lastOf('mask')[2] === 1 && eq(lastOf('semis').slice(2, 9), [0, 1, 2, 3, 4, 5, 6]), 'choosing Chromatic switches the grid to semitone labels: 0, 1, 2, ...');
+  b.p('scale', 1); ok(lastOf('mask')[2] === 0, 'another scale: back to INT');
+  b.labelmode(1); b.p('scale', 14); b.p('scale', 0); ok(lastOf('mask')[2] === 1, 'SEMI chosen by hand is kept when passing through Chromatic');
+  b.p('scale', 14); b.labelmode(0); ok(lastOf('mask')[2] === 0, 'in Chromatic the switch can still be set to INT by hand');
+  b.p('scale', 0); ok(lastOf('mask')[2] === 1, 'and leaving Chromatic goes back to what it was before');
   b.p('key', 2); b.p('scale', 1); ok(eq(lastOf('semis').slice(2, 9), [0, 2, 3, 5, 7, 8, 10]), 'D minor: semitone labels counted from the key note (0 2 3 5 7 8 10)');
-  b.labelmode(1); ok(lastOf('mask')[2] === 1 && b.getvalueof()[1] === 1, 'SEMI switch: sent to the display and saved');
-  b.p('voices', 6); b.p('interval', 1); for (let d = 0; d < 21; d++) if (!r.brain.state().mask[d]) b.toggle(d);
-  ok(b.chord(60, 0).length <= 24, 'a chord is capped at 24 notes'); }
+  const r2 = rig(DIST); r2.brain.p('scale', 14); const sv = r2.brain.getvalueof();
+  const r3 = rig(DIST); r3.brain.setvalueof(...sv); r3.brain.p('scale', 14); r3.brain.p('scale', 0);
+  const r4 = rig(DIST); r4.brain.p('scale', 14); r4.brain.setvalueof(...sv); r4.brain.p('scale', 0);
+  const lm = x => x.out.filter(m => m[0] === 8 && m[1] === 'mask').pop()[2];
+  ok(lm(r3) === 0 && lm(r4) === 0, 'a set saved in Chromatic reloads (either load order) and still returns to INT afterwards'); }
 
 { const r = rig(DIST); const b = r.brain; b.p('strum', 0);
   b.note(60, 100);
@@ -132,12 +141,9 @@ const pitches = r => r.brain.state().steps.map(s => s.map(n => n.p).sort((a, b) 
   b.resetchord(); b.toggle(3); b.toggle(2);        // sus4: 1 4 5
   ok(eq(b.chord(60, 0), [60, 65, 67]), 'sus4 by hand: C F G');
   const saved = b.getvalueof(); ok(r.tasks.length === 1, 'a chord edit asks Live to save (once, shortly after)');
-  // a saved set opens: whichever comes first (the knobs or the saved grid), the grid survives
-  const r2 = rig(DIST); r2.brain.setvalueof(...saved); r2.brain.p('voices', 2); r2.brain.p('interval', 7);
-  ok(eq(r2.brain.chord(60, 0), [60, 65, 67, 72, 77, 79]), 'reload, saved grid then knobs: sus4, stacked an octave up');
-  const r3 = rig(DIST); r3.brain.p('voices', 2); r3.brain.p('interval', 7); r3.brain.setvalueof(...saved);
-  ok(eq(r3.brain.chord(60, 0), [60, 65, 67, 72, 77, 79]), 'reload, knobs then saved grid: the same');
-  r3.brain.p('voices', 4); ok(eq(JSON.stringify(r3.brain.state().mask), JSON.stringify(r.brain.state().mask)), 'turning Voices never changes the grid');
+  const r2 = rig(DIST); r2.brain.setvalueof(...saved);
+  ok(eq(r2.brain.chord(60, 0), [60, 65, 67]), 'the grid reloads with the set');
+  r2.brain.p('seqsteps', 4); r2.brain.p('interval', 3); r2.brain.p('octave', 2); ok(eq(JSON.stringify(r2.brain.state().mask), JSON.stringify(r.brain.state().mask)), 'Steps, Interval and Octave never change the grid');
   const r4 = rig(DIST); r4.brain.setvalueof(1, 1, 3, 1, ...r.brain.state().mask); ok(eq(r4.brain.chord(60, 0), [60, 65, 67]), 'a hand-edited chord saved by v0.1 still loads'); }
 function degs(r) { return r.brain.state().mask.filter(Boolean); }
 
@@ -145,5 +151,5 @@ function degs(r) { return r.brain.state().mask.filter(Boolean); }
   b.p('invs', 8); b.p('repeat', 8); b.p('style', b.ST.UPANDDOWN); for (let n = 36; n < 96; n++) b.note(n, 100);
   const st = r.brain.state().steps; ok(st.length === 256, 'pattern length is capped at 256 steps');
   ok(st.every(s => s.every(n => n.p >= 0 && n.p <= 127 && n.v >= 1 && n.v <= 127 && n.d >= 0 && n.len >= 5)), 'every note has a valid pitch, velocity, delay and length');
-  b.p('octave', 3); b.p('start', 4); ok(r.brain.state().steps.every(s => s.every(n => n.p <= 127)), 'notes above 127 are dropped, not wrapped');
+  b.p('seqsteps', 8); b.p('octave', 3); ok(r.brain.state().steps.length === 256, 'still 256 with Steps and Octave on top');
   b.panic(); ok(r.brain.state().clockMode === '', 'panic stops the clock'); }

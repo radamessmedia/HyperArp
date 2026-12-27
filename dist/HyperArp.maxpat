@@ -1188,7 +1188,7 @@
      ],
      "filename": "hyperarp_chord.js",
      "parameter_enable": 0,
-     "annotation": "The cells are scale steps above the key you play. Click a cell to add or remove that note. INT / SEMI (top right) switches the labels: INT = intervals (1 = the root, 3 = a third), SEMI = semitones above the root, starting at 0. Faint cells are notes added by the Voices and Interval knobs, which stack on top of the grid. Double-click empty space: back to a triad. The bottom line spells the whole chord on the key note.",
+     "annotation": "The cells are scale steps above the key you play. Click a cell to add or remove that note. INT / SEMI (top right) switches the labels: INT = intervals (1 = the root, 3 = a third), SEMI = semitones above the root, starting at 0 (chosen by itself in the Chromatic scale). Double-click empty space: back to a triad. The bottom line spells the chord on the key note. The knobs below repeat the finished arpeggio, shifted; they do not change the chord.",
      "annotation_name": "Chord Builder",
      "border": 0
     }
@@ -2143,7 +2143,7 @@
      "annotation_name": "",
      "border": 0,
      "jsarguments": [
-      "Voices"
+      "Steps"
      ],
      "ignoreclick": 1
     }
@@ -2172,24 +2172,24 @@
       35.0
      ],
      "parameter_enable": 1,
-     "varname": "Voices",
+     "varname": "Steps",
      "saved_attribute_attributes": {
       "valueof": {
-       "parameter_longname": "Voices",
-       "parameter_shortname": "Voices",
+       "parameter_longname": "Steps",
+       "parameter_shortname": "Steps",
        "parameter_type": 1,
        "parameter_invisible": 0,
        "parameter_unitstyle": 0,
        "parameter_mmin": 1.0,
-       "parameter_mmax": 6.0,
+       "parameter_mmax": 8.0,
        "parameter_initial_enable": 1,
        "parameter_initial": [
         1
        ]
       }
      },
-     "annotation": "Stacks copies of the chord in the grid on top of it. 1 = just the grid. Each copy is shifted by the Interval knob from the one before. The grid itself is never changed.",
-     "annotation_name": "Voices",
+     "annotation": "Turns the arpeggio into a longer sequence: it is played this many times, each time shifted by the Interval knob from the time before. 1 = once, as it is. The chord in the grid is not changed.",
+     "annotation_name": "Steps",
      "activedialcolor": [
       0.0,
       0.85,
@@ -2266,15 +2266,15 @@
       35.0
      ],
      "parameter_enable": 1,
-     "varname": "Voice Interval",
+     "varname": "Step Interval",
      "saved_attribute_attributes": {
       "valueof": {
-       "parameter_longname": "Voice Interval",
+       "parameter_longname": "Step Interval",
        "parameter_shortname": "Interval",
        "parameter_type": 1,
        "parameter_invisible": 0,
        "parameter_unitstyle": 9,
-       "parameter_mmin": 1.0,
+       "parameter_mmin": 0.0,
        "parameter_mmax": 12.0,
        "parameter_initial_enable": 1,
        "parameter_initial": [
@@ -2283,7 +2283,7 @@
        "parameter_units": "+%d"
       }
      },
-     "annotation": "How far each stacked copy (Voices) is shifted, in scale steps: semitones in the Chromatic scale, notes of the scale otherwise (2 = a third up, 4 = a fifth up, 7 = an octave in a 7-note scale).",
+     "annotation": "How far each repeat of the arpeggio (Steps) is shifted, in scale steps: semitones in the Chromatic scale, notes of the scale otherwise (2 = a third up, 7 = an octave in a 7-note scale). 0 = no shift.",
      "annotation_name": "Interval",
      "activedialcolor": [
       0.0,
@@ -2377,7 +2377,7 @@
        ]
       }
      },
-     "annotation": "Moves the whole chord up or down by octaves, on top of the grid and the stacked copies.",
+     "annotation": "After that, the whole sequence is played again this many octaves up, one octave at a time (negative = down). 0 = no extra octaves.",
      "annotation_name": "Octave",
      "activedialcolor": [
       0.0,
@@ -4337,7 +4337,7 @@
      "outlettype": [
       ""
      ],
-     "text": "prepend p voices"
+     "text": "prepend p seqsteps"
     }
    },
    {
@@ -6393,12 +6393,12 @@
     0
    ],
    "obj-66": [
-    "Voices",
-    "Voices",
+    "Steps",
+    "Steps",
     0
    ],
    "obj-68": [
-    "Voice Interval",
+    "Step Interval",
     "Interval",
     0
    ],

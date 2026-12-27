@@ -9,11 +9,11 @@ const W = pat.devicewidth, H = 169, cv = createCanvas(W * Z, H * Z), g = cv.getC
 g.scale(Z, Z); g.fillStyle = '#2a2a2a'; g.fillRect(0, 0, W, H);
 const css = c => 'rgba(' + c.slice(0, 3).map(v => Math.round(v * 255)).join(',') + ',' + (c[3] === undefined ? 1 : c[3]) + ')';
 
-// the brain plays something: A minor, a triad with a copy stacked a fifth up, through three inversions, strummed, with velocity curves
+// the brain plays something: A minor, a triad and its first inversion, as a sequence (3 steps a third apart, then an octave up), strummed, with velocity curves
 const r = rig(DIST), b = r.brain;
-const set = { key: 9, scale: 1, voices: 2, interval: 4, invs: 3, style: 2, strum: 45, strumcurve: 35, vlow: 100, vhigh: 55, sstart: 100, send: 35, scurve: -40, gate: 80 };
+const set = { key: 9, scale: 1, seqsteps: 3, interval: 2, octave: 1, invs: 1, style: 2, strum: 45, strumcurve: 35, vlow: 100, vhigh: 55, sstart: 100, send: 35, scurve: -40, gate: 80 };
 for (const k in set) b.p(k, set[k]);
-b.init(); b.note(57, 110); b.note(60, 96);
+b.init(); b.note(57, 110);
 const msgs = o => { const seen = {}; for (const m of r.out) if (m[0] === o) seen[m[1]] = m.slice(1); return Object.values(seen); };
 const OUTLET = { 'hyperarp_view.js': 6, 'hyperarp_chord.js': 8, 'hyperarp_strum.js': 9 };
 

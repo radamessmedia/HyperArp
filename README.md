@@ -4,10 +4,10 @@
 
 A Max MIDI Effect. Hold one key and HyperArp builds the chord that belongs on that note of the chosen scale,
 then steps through its inversions in the order you pick (the styles of Live's Arpeggiator). Hold several keys
-and it walks through each key's chord. Each chord can be strummed, and two velocity curves shape the notes
+and it walks through each key's chord. Steps, Interval and Octave then repeat that arpeggio, shifted, into a longer chord sequence. Each chord can be strummed, and two velocity curves shape the notes
 inside a chord and the steps of the pattern. Same look and build system as Simplest.
 
-**Status: v0.2.** v0.1 has been loaded in Live. v0.2 (chord builder rework) is tested the same way as before but not yet loaded in Live. The logic, the patch wiring and the single-file packaging are covered
+**Status: v0.3.** v0.1 and v0.2 have been loaded in Live. v0.3 (sequence knobs, Chromatic labels) is tested the same way as before but not yet loaded in Live. The logic, the patch wiring and the single-file packaging are covered
 by the tests below and the displays are rendered outside Max (`tests/preview.js`). See "First run" for what to check.
 
 | Module | What's in it |
@@ -16,7 +16,8 @@ by the tests below and the displays are rendered outside Max (`tests/preview.js`
 | **Style / Key / Scale** (under the display) | **Style**: Up, Down, UpDown, DownUp, Up & Down, Down & Up, Converge, Diverge, Con & Diverge, Pinky Up, Pinky UpDown, Thumb Up, Thumb UpDown, Play Order, Chord Trigger, Random, Random Other, Random Once. **Key** and **Scale** (15 scales): keys outside the scale snap down to the nearest scale note. |
 | **Arp knobs** | **Rate** (note values, or milliseconds with Sync off), **Gate** (1-200%), **Swing**. |
 | **Inversion knobs** | **Invs**: how many inversions the pattern climbs through (0 = one position only). **Start**: the inversion it starts from (negative = downwards). **Repeat**: times each chord is played. |
-| **Chord** | The chord builder: 21 cells = scale steps above the key you play. Click cells to add or remove notes; the bottom line spells the whole chord on the key note. **INT / SEMI** (top right) switches the cell labels between intervals (1 = the root, 3 = a third, 8 = the octave) and semitones above the root starting at 0 (Chromatic: 0, 1, 2, ...; other scales show the distances on the key note, e.g. Major = 0 2 4 5 7 9 11). The three knobs stack on top of the grid and never change it: **Voices** layers copies of the grid's chord (1 = just the grid), **Interval** is how far each copy is shifted from the one before, in scale steps (semitones in the Chromatic scale), **Octave** shifts everything. Faint cells show where the copies land. Examples: triad in the grid, Voices 2, Interval 4 = a ninth chord (C E G + G B D); root only, Voices 3, Interval 3 = a quartal chord. Double-click empty space: back to a triad. |
+| **Chord** | The chord builder: 21 cells = scale steps above the key you play. Click cells to add or remove notes; the bottom line spells the chord on the key note. **INT / SEMI** (top right) switches the cell labels between intervals (1 = the root, 3 = a third, 8 = the octave) and semitones above the root starting at 0 (other scales show the distances on the key note, e.g. Major = 0 2 4 5 7 9 11). Choosing the **Chromatic** scale switches to SEMI by itself (0, 1, 2, ...) and another scale switches back. Double-click empty space: back to a triad. |
+| **Sequence knobs** (under the chord builder) | They do not change the chord: they arpeggiate the arpeggio. **Steps**: the finished arpeggio is played this many times (1 = once). **Interval**: each of those is shifted this far from the one before, in scale steps (semitones in the Chromatic scale; 0 = plain repeats). **Octave**: then the whole sequence is played again that many octaves up, one octave at a time (negative = down). Example in C major, one key, Invs 1, Steps 3, Interval 1: C, C/E, Dm, Dm/F, Em, Em/G. |
 | **Strum** | Display: when each note is hit within a step (drag left/right = Amount, up/down = Curve). Knobs: **Amount** (share of the step), **Curve** (even, speeding up or slowing down), **Dir** (Up, Down, Alt, Random), **Human** (random delay in ms). |
 | **Voice** velocity | Velocity across the notes of a chord, lowest on the left. Drag the left half up/down for **Low**, the right half for **High**, Alt + drag for **Curve**. **Random** varies each note. |
 | **Step velocity** | Velocity across the steps. **Start**, **End**, **Curve**, and **Cycle**: how many steps the curve spans before it repeats (Pattern = the whole pattern; 2 = an accent on every other step). |
@@ -31,7 +32,7 @@ and its INT / SEMI switch are saved with the set too. Hover over anything for a 
 - **Loose files (for editing):** `dist/`: `HyperArp.amxd` plus its `.js` files, which must stay in one folder.
 
 ## First run: what to check
-1. The device loads with no errors in the Max Console (it prints `HyperArp brain 0.2 loaded`).
+1. The device loads with no errors in the Max Console (it prints `HyperArp brain 0.3 loaded`).
 2. Hold a key with Live stopped: chords play at the Rate. Start Live: they lock to the grid.
 3. Things I could not verify without Max, in order of likelihood to need a tweak:
    - the transport-locked clock (`metro` with `interval` / `quantize` set by message) and the hand-over between
